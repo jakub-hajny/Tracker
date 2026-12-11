@@ -1,21 +1,24 @@
 import {
+  ChevronDown,
   Crosshair,
+  Download,
   Eye,
-  FileJson,
+  FilePlus2,
+  FileUp,
   FolderOpen,
+  LayoutGrid,
   Monitor,
   Moon,
   MousePointer2,
   Plus,
   Redo2,
-  Save,
   Spline,
   Square,
   Sun,
   Undo2,
   Wand2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { startAutotrack, stopAutotrack } from '../state/autotrack'
 import { saveProjectFile } from '../state/persist'
 import { useStore } from '../state/store'
@@ -43,7 +46,117 @@ function useTheme(): [Theme, () => void] {
   return [theme, () => setTheme(order[(order.indexOf(theme) + 1) % order.length])]
 }
 
-export function Toolbar({ onOpenVideo, onOpenProject }: { onOpenVideo: () => void; onOpenProject: () => void }) {
+export interface FileActions {
+  onNew: () => void
+  onProjects: () => void
+  onOpenVideo: () => void
+  onImport: () => void
+}
+
+function MenuItem({ icon, label, shortcut, disabled, onClick }: {
+  icon: ReactNode
+  label: string
+  shortcut?: string
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button role="menuitem" disabled={disabled} onClick={onClick}>
+      {icon} {label}
+      {shortcut && <kbd>{shortcut}</kbd>}
+    </button>
+  )
+}
+
+function FileMenu({ onNew, onProjects, onOpenVideo, onImport }: FileActions) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState({ left: 0, top: 0 })
+  const ref = useRef<HTMLDivElement>(null)
+  const hasProject = useStore((s) => !!s.project.video || s.project.tracks.length > 0)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+
+  const run = (fn: () => void) => () => {
+    setOpen(false)
+    fn()
+  }
+
+  return (
+    <div className="menu-anchor" ref={ref}>
+      <button
+        className="btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          // The toolbar scrolls sideways on narrow screens, so the menu is fixed rather than nested.
+          const r = e.currentTarget.getBoundingClientRect()
+          setPos({ left: r.left, top: r.bottom + 4 })
+          setOpen(!open)
+        }}
+      >
+        File <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="menu" role="menu" aria-label="File" style={{ position: 'fixed', right: 'auto', ...pos }}>
+          <MenuItem icon={<FilePlus2 size={15} />} label="New project" onClick={run(onNew)} />
+          <MenuItem icon={<LayoutGrid size={15} />} label="Projects…" shortcut="⇧⌘O" onClick={run(onProjects)} />
+          <div className="menu-sep" />
+          <MenuItem icon={<FolderOpen size={15} />} label="Open video…" shortcut="⌘O" onClick={run(onOpenVideo)} />
+          <MenuItem icon={<FileUp size={15} />} label="Import project file…" onClick={run(onImport)} />
+          <MenuItem
+            icon={<Download size={15} />}
+            label="Export project file"
+            shortcut="⌘S"
+            disabled={!hasProject}
+            onClick={run(saveProjectFile)}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ProjectName() {
+  const name = useStore((s) => s.project.name)
+  const blank = useStore((s) => !s.projectId && !s.project.video && !s.project.tracks.length)
+  return (
+    <input
+      className="field project-title"
+      aria-label="Project name"
+      title="Rename project"
+      defaultValue={name}
+      key={name}
+      placeholder="Untitled"
+      disabled={blank}
+      size={Math.max(8, Math.min(28, name.length + 1))}
+      onFocus={(e) => e.target.select()}
+      onBlur={(e) => {
+        if (e.target.value.trim()) useStore.getState().rename(e.target.value)
+        else e.target.value = name
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') {
+          e.currentTarget.value = name
+          e.currentTarget.blur()
+        }
+      }}
+    />
+  )
+}
+
+export function Toolbar(actions: FileActions) {
   const tool = useStore((s) => s.tool)
   const canUndo = useStore((s) => s.past.length > 0)
   const canRedo = useStore((s) => s.future.length > 0)
@@ -52,29 +165,19 @@ export function Toolbar({ onOpenVideo, onOpenProject }: { onOpenVideo: () => voi
   const show = useStore((s) => s.show)
   const hasVideo = useStore((s) => !!s.video)
   const autotracking = useStore((s) => s.autotrack.running)
-  const hasProject = useStore((s) => !!s.project.video)
   const { undo, redo, setTool, setActiveTrack, addTrack, toggle } = useStore.getState()
   const [theme, cycleTheme] = useTheme()
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
 
   return (
     <header className="toolbar">
-      <div className="brand">
+      <button className="brand" title="All projects" onClick={actions.onProjects}>
         <Spline size={20} />
         <span>Tracker</span>
-      </div>
+      </button>
 
-      <button className="btn" title="Open video (⌘O)" aria-label="Open video" onClick={onOpenVideo}>
-        <FolderOpen size={16} />
-          <span className="label">Video</span>
-      </button>
-      <button className="btn" title="Open project" onClick={onOpenProject}>
-        <FileJson size={16} />
-          <span className="label">Project</span>
-      </button>
-      <button className="btn" title="Save project (⌘S)" disabled={!hasProject} onClick={saveProjectFile}>
-        <Save size={16} />
-      </button>
+      <FileMenu {...actions} />
+      <ProjectName />
 
       <div className="sep" />
       <button className="btn" title="Undo (⌘Z)" disabled={!canUndo} onClick={undo}>

@@ -105,6 +105,11 @@ select {
 
 .brand {
   display: flex;
+  border: none;
+  background: none;
+  padding: 0 4px;
+  cursor: pointer;
+  color: inherit;
   align-items: center;
   gap: 8px;
   font-weight: 650;
@@ -403,9 +408,14 @@ label.inline {
 .empty {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 28px;
+  padding: 24px 16px;
+  overflow-y: auto;
+  user-select: text;
 }
 
 .dropzone {
@@ -695,4 +705,297 @@ table.data tbody tr.current {
   color: var(--bg);
   box-shadow: var(--shadow);
   z-index: 10;
+}
+
+/* ---------- Menus ---------- */
+
+.menu-anchor {
+  position: relative;
+  flex: none;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(16 24 40 / 16%), var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+
+.menu [role='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu [role='menuitem'] svg {
+  color: var(--text-2);
+}
+
+.menu [role='menuitem']:hover:not(:disabled),
+.menu [role='menuitem']:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.menu [role='menuitem']:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menu [role='menuitem'].danger,
+.menu [role='menuitem'].danger svg {
+  color: var(--danger);
+}
+
+.menu kbd {
+  margin-left: auto;
+  padding-left: 16px;
+  font: inherit;
+  color: var(--text-3);
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+.project-title {
+  font-weight: 550;
+  border-color: transparent;
+  background: transparent;
+  flex: none;
+  max-width: 240px;
+}
+
+.project-title:hover:not(:disabled),
+.project-title:focus {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.project-title:disabled {
+  color: var(--text-3);
+}
+
+/* ---------- Projects ---------- */
+
+.project-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.project-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  overflow: visible;
+}
+
+.project-card.current {
+  border-color: var(--accent);
+}
+
+.project-open {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.thumb {
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  background: var(--stage);
+  color: #6f7685;
+  overflow: hidden;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.project-open:hover .thumb img {
+  filter: brightness(1.08);
+}
+
+.project-info {
+  padding: 8px 36px 10px 10px;
+  min-width: 0;
+}
+
+.project-info .field {
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
+}
+
+.project-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-name:hover {
+  color: var(--accent);
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.project-meta {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-actions {
+  position: absolute;
+  right: 4px;
+  bottom: 8px;
+}
+
+.project-actions .menu {
+  top: auto;
+  bottom: calc(100% + 2px);
+  min-width: 150px;
+}
+
+.recent {
+  width: min(100%, 860px);
+  color: #c9ced8;
+}
+
+.recent h3 {
+  display: flex;
+  align-items: center;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.recent h3 .btn {
+  color: #a4abb8;
+}
+
+.recent h3 .btn:hover {
+  background: #2a2d34;
+  color: #fff;
+}
+
+.dialog {
+  width: min(920px, calc(100% - 32px));
+  max-height: min(720px, calc(100% - 48px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 30%);
+  display: none;
+  flex-direction: column;
+}
+
+.dialog[open] {
+  display: flex;
+}
+
+.dialog::backdrop {
+  background: rgb(10 12 16 / 45%);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 14px 10px 20px;
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.search {
+  position: relative;
+  display: block;
+  margin: 0 20px 4px;
+  color: var(--text-3);
+}
+
+.search svg {
+  position: absolute;
+  left: 9px;
+  top: 7px;
+}
+
+.search .field {
+  width: 100%;
+  padding-left: 30px;
+}
+
+.dialog-body {
+  padding: 10px 20px 20px;
+  overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+  .dialog-head .btn .label {
+    display: none;
+  }
+  .project-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
 }

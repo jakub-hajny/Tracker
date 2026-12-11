@@ -21,6 +21,8 @@ export interface PointSelection {
 
 interface State {
   project: Project
+  /** Library id of the open project; null until it has something worth keeping. */
+  projectId: string | null
   past: Project[]
   future: Project[]
   video: VideoSource | null
@@ -40,7 +42,9 @@ interface State {
   undo(): void
   redo(): void
   /** Replace the whole session, e.g. after opening a video or a project file. */
-  load(project: Project, video: VideoSource | null): void
+  load(project: Project, video: VideoSource | null, projectId: string | null): void
+  setProjectId(id: string): void
+  rename(name: string): void
   setFrame(frame: number): void
   step(direction: number): void
   setTool(tool: Tool): void
@@ -62,6 +66,7 @@ const HISTORY_LIMIT = 200
 
 export const useStore = create<State>()((set, get) => ({
   project: emptyProject(),
+  projectId: null,
   past: [],
   future: [],
   video: null,
@@ -101,11 +106,12 @@ export const useStore = create<State>()((set, get) => ({
     set({ project: next, past: [...past, project], future: future.slice(1), selection: null })
   },
 
-  load(project, video) {
+  load(project, video, projectId) {
     const old = get().video
     if (old && old !== video) old.close()
     set({
       project,
+      projectId,
       video,
       past: [],
       future: [],
@@ -115,6 +121,15 @@ export const useStore = create<State>()((set, get) => ({
       activeTrackId: project.tracks[0]?.id ?? null,
       tool: 'select',
     })
+  },
+
+  setProjectId(id) {
+    set({ projectId: id })
+  },
+
+  rename(name) {
+    const trimmed = name.trim()
+    if (trimmed) get().edit((p) => (p.name === trimmed ? p : { ...p, name: trimmed }))
   },
 
   setFrame(frame) {

@@ -13,7 +13,7 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 - **Kinematics**: x, y, vₓ, vᵧ, |v|, aₓ, aᵧ, |a|, from central differences that stay exact with non-uniform timestamps.
 - **Analysis**: two plots with any variable against any other (click a point to jump to its frame), a data table and CSV export.
 - **Clip settings**: start and end frame, step size, and a frame-rate override for slow-motion footage.
-- **Projects**: autosaved to the browser (including the video, up to 1 GB), with save/load as `.tracker.json`, plus undo/redo.
+- **Projects**: a library of projects kept in the browser, each autosaved with its video (up to 1 GB) and a thumbnail. Create, open, rename, duplicate, search and delete them from the File menu or the Projects dialog, and recent projects appear on the start screen. Opening a different video starts a new project without losing the old one. Projects import and export as `.tracker.json` files, with undo/redo.
 - Light and dark themes and a responsive layout down to phone width.
 
 ### Keyboard
@@ -27,7 +27,8 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 | A | Autotrack from the current frame |
 | Delete | Delete the selected point |
 | ⌘Z / ⇧⌘Z | Undo / redo |
-| ⌘S / ⌘O | Save project / open video |
+| ⌘O / ⇧⌘O | Open video / projects |
+| ⌘S | Export project file |
 | Wheel, double-click | Zoom / fit. Drag the background to pan. |
 
 ## Development

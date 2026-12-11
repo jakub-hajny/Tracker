@@ -1,5 +1,12 @@
 import { FolderOpen, Maximize, Sparkles, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import { screenAngle } from '../core/coords'
 import { clipFrames, type Vec2 } from '../core/project'
 import { useStore } from '../state/store'
@@ -33,7 +40,7 @@ const MOVE_THRESHOLD = 4
 const MIN_SCALE = 0.05
 const MAX_SCALE = 32
 
-export function Viewer({ onOpen, onSample }: { onOpen: () => void; onSample: () => void }) {
+export function Viewer({ onOpen, onSample, home }: { onOpen: () => void; onSample: () => void; home?: ReactNode }) {
   const video = useStore((s) => s.video)
   const frame = useStore((s) => s.frame)
   const project = useStore((s) => s.project)
@@ -80,9 +87,14 @@ export function Viewer({ onOpen, onSample }: { onOpen: () => void; onSample: () 
       canvas.height = vh
     }
     let current = true
-    video.getFrame(frame).then((bmp) => {
-      if (current && bmp) canvas.getContext('2d')!.drawImage(bmp, 0, 0)
-    })
+    // A background request (thumbnail, autotrack) can supersede ours; ask again while still on screen.
+    const draw = (attempt: number) =>
+      video.getFrame(frame).then((bmp) => {
+        if (!current) return
+        if (bmp) canvas.getContext('2d')!.drawImage(bmp, 0, 0)
+        else if (attempt < 3) void draw(attempt + 1)
+      })
+    void draw(0)
     return () => {
       current = false
     }
@@ -246,6 +258,7 @@ export function Viewer({ onOpen, onSample }: { onOpen: () => void; onSample: () 
               </button>
             </div>
           </div>
+          {home}
         </div>
       )}
 

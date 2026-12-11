@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { startAutotrack, stopAutotrack } from './state/autotrack'
-import { loadProjectFile, loadVideoFile, restoreAndAutosave, saveProjectFile } from './state/persist'
+import {
+  loadProjectFile,
+  loadVideoFile,
+  newProject,
+  openProject as openLibraryProject,
+  restoreAndAutosave,
+  saveProjectFile,
+} from './state/persist'
 import { useStore } from './state/store'
+import { ProjectList, ProjectsDialog } from './ui/Projects'
 import { SidePanel } from './ui/SidePanel'
 import { Timeline } from './ui/Timeline'
 import { Toolbar } from './ui/Toolbar'
+import { useProjects } from './ui/useProjects'
 import { Viewer } from './ui/Viewer'
 
 interface LaunchQueue {
@@ -18,6 +27,7 @@ export default function App() {
   const projectInput = useRef<HTMLInputElement>(null)
   const notice = useStore((s) => s.notice)
   const [dragover, setDragover] = useState(false)
+  const [projectsOpen, setProjectsOpen] = useState(false)
   const notify = useStore.getState().notify
 
   useEffect(() => {
@@ -26,11 +36,8 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [notice, notify])
 
+  // A different video starts a new project; the current one stays in the library.
   async function openVideo(file: File) {
-    const { project } = useStore.getState()
-    const hasWork = project.tracks.some((t) => Object.keys(t.points).length)
-    const sameFile = project.video?.name === file.name && project.video.size === file.size
-    if (hasWork && !sameFile && !confirm('Start a new project with this video? Unsaved tracks will be lost.')) return
     try {
       await loadVideoFile(file)
     } catch (e) {
@@ -47,11 +54,40 @@ export default function App() {
   async function openProject(file: File) {
     try {
       const { needsVideo } = await loadProjectFile(file)
-      if (needsVideo) notify(`Project loaded. Now open its video, “${needsVideo}”.`)
+      setProjectsOpen(false)
+      if (needsVideo) notify(`Project imported. Now open its video, “${needsVideo}”.`)
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Could not open project.')
     }
   }
+
+  async function openFromLibrary(id: string) {
+    setProjectsOpen(false)
+    if (id === useStore.getState().projectId && useStore.getState().video) return
+    try {
+      const { needsVideo } = await openLibraryProject(id)
+      if (needsVideo) notify(`Open “${needsVideo}” to continue this project.`)
+    } catch (e) {
+      console.error(e)
+      notify(e instanceof Error ? e.message : 'Could not open the project.')
+    }
+  }
+
+  function startNewProject() {
+    setProjectsOpen(false)
+    void newProject()
+  }
+
+  const fileActions = {
+    onNew: startNewProject,
+    onProjects: () => setProjectsOpen(true),
+    onOpenVideo: () => videoInput.current?.click(),
+    onImport: () => projectInput.current?.click(),
+  }
+  const projects = useProjects()
+  const hasVideo = useStore((s) => !!s.video)
+  const projectId = useStore((s) => s.projectId)
+  const recent = projects?.filter((p) => p.id !== projectId)
 
   async function openSample() {
     try {
@@ -90,6 +126,7 @@ export default function App() {
       if (mod && key === 'z') s[e.shiftKey ? 'redo' : 'undo']()
       else if (mod && key === 'y') s.redo()
       else if (mod && key === 's') saveProjectFile()
+      else if (mod && key === 'o' && e.shiftKey) setProjectsOpen(true)
       else if (mod && key === 'o') videoInput.current?.click()
       else if (mod) return
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') s.step((e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1))
@@ -126,10 +163,27 @@ export default function App() {
         onFiles(e.dataTransfer.files)
       }}
     >
-      <Toolbar onOpenVideo={() => videoInput.current?.click()} onOpenProject={() => projectInput.current?.click()} />
+      <Toolbar {...fileActions} />
       <main className={`main ${dragover ? 'dragover' : ''}`}>
         <section className="workspace">
-          <Viewer onOpen={() => videoInput.current?.click()} onSample={openSample} />
+          <Viewer
+            onOpen={() => videoInput.current?.click()}
+            onSample={openSample}
+            home={
+              !hasVideo &&
+              !!recent?.length && (
+                <section className="recent" aria-label="Recent projects">
+                  <h3>
+                    Recent projects <span className="spacer" />
+                    <button className="btn" onClick={() => setProjectsOpen(true)}>
+                      See all ({projects!.length})
+                    </button>
+                  </h3>
+                  <ProjectList projects={recent} onOpen={(id) => void openFromLibrary(id)} limit={6} />
+                </section>
+              )
+            }
+          />
           <Timeline />
         </section>
         <SidePanel />
@@ -154,6 +208,13 @@ export default function App() {
           onFiles(e.target.files)
           e.target.value = ''
         }}
+      />
+      <ProjectsDialog
+        open={projectsOpen}
+        onClose={() => setProjectsOpen(false)}
+        onOpenProject={(id) => void openFromLibrary(id)}
+        onNew={startNewProject}
+        onImport={() => projectInput.current?.click()}
       />
       {notice && (
         <div className="toast" role="status" onClick={() => notify(null)}>
