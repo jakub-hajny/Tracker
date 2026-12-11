@@ -89,6 +89,25 @@ test('steps to exact frames, including backwards and across keyframes', async ({
   }
 })
 
+test('shows every frame of open-GOP HEVC, like iPhone video', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, fixture('projectile-opengop.mp4'))
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  // Frames 9–11, 21–23 and 33–35 are decoded after the next keyframe but shown before it.
+  // Jump to them cold, step through them both ways, then play every frame forwards.
+  const order = [33, 9, 23, 10, 35, 11, 22, 21, 34, 8, 12, 13, 24, 23, 22, 21, 20]
+  const forward = Array.from({ length: truth.frames }, (_, f) => f)
+  for (const f of [...order, ...forward]) {
+    if (f === 0 || f !== order.at(-1)) await goToFrame(page, f)
+    await expect.poll(() => ballAt(page, truth.balls[f]), { message: `ball visible at frame ${f}` }).toBe(true)
+  }
+  for (let f = 41; f >= 0; f--) {
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByTestId('frame-readout')).toContainText(`frame ${f} `)
+    await expect.poll(() => ballAt(page, truth.balls[f]), { message: `ball visible stepping back to ${f}` }).toBe(true)
+  }
+})
+
 test('calibrate, mark a projectile, and recover g; survives a reload', async ({ page }) => {
   await page.goto('/')
   await openVideo(page, MP4)

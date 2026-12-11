@@ -95,6 +95,11 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
   timestampUs.forEach((ts, s) => frameOfTimestamp.set(ts, frameOfSample[s]))
   const keyBefore = new Array<number>(n)
   for (let i = 0, k = 0; i < n; i++) keyBefore[i] = samples[i].is_sync ? (k = i) : k
+  // Open-GOP streams (e.g. iPhone HEVC) have "leading" frames: decoded after a keyframe but shown
+  // before it. They reference the previous group, so a decoder that starts at that keyframe drops
+  // them or outputs garbage. Start such frames one keyframe earlier.
+  const isLeading = (s: number) => s > 0 && samples[s].cts < samples[keyBefore[s]].cts
+  const startKey = (s: number) => (isLeading(s) ? keyBefore[keyBefore[s] - 1] : keyBefore[s])
 
   const ts = samples[0].timescale
   const cts0 = samples[sampleOfFrame[0]].cts
@@ -109,11 +114,17 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
   // Keep decoded neighbours of the target, mostly ahead of it for forward stepping.
   const behind = Math.min(12, Math.floor(capacity * 0.3))
   const ahead = Math.min(24, Math.floor(capacity * 0.6))
-  const inFlight = new Set<number>()
+  /** Frames sent to the decoder and not output yet. */
+  const pending = new Set<number>()
+  /** Frames output and being turned into bitmaps. */
+  const converting = new Set<number>()
+  const inFlightCount = () => pending.size + converting.size
   const waiters = new Map<number, ((b: ImageBitmap | null) => void)[]>()
   let decoder: VideoDecoder | null = null
   let nextDecode = 0
   let needsKey = true
+  /** Keyframe the decoder last started from; its leading frames can't be trusted. */
+  let startedAt = -1
   let target: number | null = null
   let running = false
   let closed = false
@@ -146,14 +157,17 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
 
   function onOutput(vf: VideoFrame) {
     const f = frameOfTimestamp.get(vf.timestamp)
+    if (f !== undefined) pending.delete(f)
     const t = target
-    const keep = f !== undefined && t !== null && f >= t - behind && f <= t + ahead
+    const s = f === undefined ? -1 : sampleOfFrame[f]
+    const broken = s >= 0 && isLeading(s) && keyBefore[s] === startedAt
+    const keep = f !== undefined && !broken && t !== null && f >= t - behind && f <= t + ahead
     if (f === undefined || !keep || closed) {
       vf.close()
-      if (f !== undefined) inFlight.delete(f)
       poke()
       return
     }
+    converting.add(f)
     toBitmap(vf)
       .then((bmp) => {
         if (closed) return bmp.close()
@@ -163,7 +177,7 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
       .catch(() => {})
       .finally(() => {
         vf.close()
-        inFlight.delete(f)
+        converting.delete(f)
         poke()
       })
   }
@@ -181,7 +195,8 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
       decoder.reset()
     }
     decoder.configure(config)
-    inFlight.clear()
+    pending.clear()
+    startedAt = fromSample
     nextDecode = fromSample
     needsKey = false
   }
@@ -199,8 +214,10 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
         continue
       }
       const d = sampleOfFrame[p]
-      const k = keyBefore[d]
-      const positioned = decoder && !needsKey && (inFlight.has(p) || (nextDecode >= k && nextDecode <= d))
+      const k = startKey(d)
+      const usable = !isLeading(d) || keyBefore[d] !== startedAt
+      const positioned =
+        decoder && !needsKey && usable && (pending.has(p) || converting.has(p) || (nextDecode >= k && nextDecode <= d))
       if (!positioned) {
         if (++failures > 3) {
           console.warn(`Could not decode frame ${p}`)
@@ -214,7 +231,7 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
       let idle = 0
       while (target === p && !cache.has(p) && decoder && !closed) {
         const dec = decoder as VideoDecoder
-        if (!needsKey && nextDecode < n && dec.decodeQueueSize < 4 && inFlight.size < MAX_IN_FLIGHT) {
+        if (!needsKey && nextDecode < n && dec.decodeQueueSize < 4 && inFlightCount() < MAX_IN_FLIGHT) {
           const s = samples[nextDecode]
           dec.decode(
             new EncodedVideoChunk({
@@ -224,18 +241,20 @@ export async function openWebCodecs(file: File): Promise<VideoSource | null> {
               data: new Uint8Array(buffer, s.offset, s.size),
             }),
           )
-          inFlight.add(frameOfSample[nextDecode])
+          pending.add(frameOfSample[nextDecode])
           nextDecode++
           idle = 0
           continue
         }
         // Out of input, or the decoder is holding frames back: flush to drain them.
-        if ((nextDecode >= n || idle > 8) && inFlight.size > 0 && !needsKey) {
+        if ((nextDecode >= n || idle > 8) && inFlightCount() > 0 && !needsKey) {
           needsKey = true
           await dec.flush().catch(() => {})
+          // Everything decodable has been output; whatever is left the decoder dropped.
+          pending.clear()
           continue
         }
-        if (needsKey && inFlight.size === 0) break
+        if (needsKey && inFlightCount() === 0) break
         await progress()
         idle++
       }

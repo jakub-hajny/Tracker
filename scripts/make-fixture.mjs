@@ -92,6 +92,12 @@ encode('public/samples/projectile.mp4', [
   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-bf', '2', '-g', '10',
   '-crf', '20', '-movflags', '+faststart',
 ])
+// HEVC with open GOPs like iPhones record: frames after each keyframe in decode order are shown
+// before it and reference the previous group, so seeking must start one keyframe earlier.
+encode('e2e/fixtures/projectile-opengop.mp4', [
+  '-c:v', 'libx265', '-tag:v', 'hvc1', '-pix_fmt', 'yuv420p', '-crf', '20',
+  '-x265-params', 'log-level=error:keyint=12:min-keyint=12:open-gop=1:bframes=3:b-adapt=0:scenecut=0',
+])
 // VP9 WebM goes through the <video> fallback.
 encode('e2e/fixtures/projectile.webm', ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '600k', '-g', '10'])
 // Same H.264 stream tagged as rotated 90°, as phones record portrait video.
