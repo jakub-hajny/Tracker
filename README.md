@@ -12,6 +12,7 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 - **Autotracking**: mark an object once and press Autotrack (A). Template matching with motion prediction follows it to the end of the clip at sub-pixel precision, stops where the match gets weak so you can re-mark and continue, and the whole run is a single undo step.
 - **Kinematics**: x, y, vₓ, vᵧ, |v|, aₓ, aᵧ, |a|, from central differences that stay exact with non-uniform timestamps.
 - **Analysis**: two plots with any variable against any other (click a point to jump to its frame), a data table and CSV export.
+- **Curve fitting**: linear, quadratic, cubic, exponential and sinusoid fits on any plot, with each parameter's value and unit, R² and the number of points. Drag across a plot to fit part of the data.
 - **Clip settings**: start and end frame, step size, and a frame-rate override for slow-motion footage.
 - **Projects**: a library of projects kept in the browser, each autosaved with its video (up to 1 GB) and a thumbnail. Create, open, rename, duplicate, search and delete them from the File menu or the Projects dialog, and recent projects appear on the start screen. Opening a different video starts a new project without losing the old one. Projects import and export as `.tracker.json` files, with undo/redo.
 - Light and dark themes and a responsive layout down to phone width.
@@ -59,7 +60,7 @@ It's a static site. On Vercel, import the repository (the build is detected auto
 
 ## Roadmap
 
-ML point tracking in the browser (e.g. CoTracker via WebGPU), backwards autotracking, curve fitting, dynamic and analytic models, import of Tracker `.trk` files, vectors and center of mass, line profiles.
+ML point tracking in the browser (e.g. CoTracker via WebGPU), backwards autotracking, saving fits with the project, dynamic and analytic models, import of Tracker `.trk` files, vectors and center of mass, line profiles.
 
 ## License
 

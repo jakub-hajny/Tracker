@@ -621,6 +621,8 @@ label.inline {
   display: block;
   width: 100%;
   cursor: pointer;
+  user-select: none;
+  touch-action: pan-y;
 }
 
 .plot .axis text {
@@ -635,6 +637,58 @@ label.inline {
 
 .plot .zero {
   stroke: var(--border);
+}
+
+.plot-head .spacer {
+  flex: 1;
+}
+
+.plot .fit-range {
+  fill: var(--accent);
+  opacity: 0.1;
+}
+
+.plot .fit-curve {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 6 3;
+  pointer-events: none;
+}
+
+.fit-readout {
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.fit-readout .btn {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.fit-formula {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+}
+
+.fit-params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-readout .hint {
+  margin-top: 2px;
+  color: var(--text-3);
 }
 
 /* ---------- Table ---------- */

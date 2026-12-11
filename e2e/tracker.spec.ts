@@ -228,3 +228,50 @@ test('applies rotation metadata like phones record it', async ({ page }) => {
     await expect.poll(() => ballAt(page, { x: truth.height - raw.y, y: raw.x })).toBe(true)
   }
 })
+
+test('fits a parabola to the projectile and recovers g', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await drag(page, { x: truth.width / 3, y: truth.height * 0.85 }, truth.bar.a)
+  await drag(page, { x: (truth.width * 2) / 3, y: truth.height * 0.85 }, truth.bar.b)
+  await page.getByRole('button', { name: 'Mark', exact: true }).click()
+  const p0 = await toScreen(page, truth.balls[0])
+  await page.mouse.click(p0.x, p0.y)
+  await page.keyboard.press('Home')
+  await page.getByRole('button', { name: 'Autotrack' }).click()
+  await expect(page.getByRole('status')).toContainText('through 42 frames')
+
+  // The second plot shows y against t.
+  const plot = page.locator('.plot').nth(1)
+  await plot.getByLabel('Fit').selectOption('quadratic')
+  const readout = plot.getByTestId('fit-readout')
+  await expect(readout).toContainText('y = A·t² + B·t + C')
+  await expect(readout).toContainText('m/s²')
+  await expect(readout).toContainText('n = 43')
+  await expect(plot.getByTestId('fit-curve')).toBeVisible()
+  const param = async (name: string) => {
+    const text = (await readout.locator(`[data-param="${name}"]`).innerText()).replace('−', '-')
+    return Number(text.match(/=\s*(-?[\d.e+-]+)/)![1])
+  }
+  expect(2 * (await param('A'))).toBeCloseTo(-truth.g, 1)
+  expect(await param('B')).toBeCloseTo(7, 1)
+  expect(await param('r2')).toBeGreaterThan(0.999)
+
+  // Dragging across the left half fits only those points.
+  const box = (await plot.getByRole('img').boundingBox())!
+  await page.mouse.move(box.x + 50, box.y + 60)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 6 })
+  await page.mouse.up()
+  const n = Number((await readout.innerText()).match(/n = (\d+)/)![1])
+  expect(n).toBeGreaterThan(10)
+  expect(n).toBeLessThan(30)
+  expect(2 * (await param('A'))).toBeCloseTo(-truth.g, 0)
+  await readout.getByRole('button', { name: 'Range' }).click()
+  await expect(readout).toContainText('n = 43')
+
+  // A plain click still jumps to that point's frame.
+  const first = await plot.locator('circle').first().boundingBox()
+  await page.mouse.click(first!.x + first!.width / 2, first!.y + first!.height / 2)
+  await expect(page.getByTestId('frame-readout')).toContainText('frame 0 ')
+})
