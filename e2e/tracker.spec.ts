@@ -1,0 +1,211 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+interface Vec2 {
+  x: number
+  y: number
+}
+
+const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url))
+const MP4 = fileURLToPath(new URL('../public/samples/projectile.mp4', import.meta.url))
+const truth = JSON.parse(readFileSync(fixture('projectile.json'), 'utf8')) as {
+  width: number
+  height: number
+  fps: number
+  frames: number
+  g: number
+  bar: { a: Vec2; b: Vec2 }
+  balls: Vec2[]
+}
+
+async function openVideo(page: Page, path: string) {
+  await page.getByTestId('video-input').setInputFiles(path)
+  await expect(page.getByTestId('frame-readout')).toContainText('frame 0')
+}
+
+async function toScreen(page: Page, p: Vec2, videoWidth = truth.width): Promise<Vec2> {
+  const box = (await page.locator('.stage').boundingBox())!
+  const scale = box.width / videoWidth
+  return { x: box.x + p.x * scale, y: box.y + p.y * scale }
+}
+
+/** True when the canvas shows the orange ball at image point p. */
+async function ballAt(page: Page, p: Vec2): Promise<boolean> {
+  return page.getByTestId('frame-canvas').evaluate((c: HTMLCanvasElement, { x, y }) => {
+    const [r, g, b] = c.getContext('2d')!.getImageData(Math.round(x), Math.round(y), 1, 1).data
+    return r > 200 && g > 100 && g < 180 && b < 90
+  }, p)
+}
+
+async function goToFrame(page: Page, frame: number) {
+  await page.getByRole('slider', { name: 'Frame' }).fill(String(frame))
+  await expect(page.getByTestId('frame-readout')).toContainText(`frame ${frame} `)
+}
+
+async function drag(page: Page, from: Vec2, to: Vec2) {
+  const a = await toScreen(page, from)
+  const b = await toScreen(page, to)
+  await page.mouse.move(a.x, a.y)
+  await page.mouse.down()
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 })
+  await page.mouse.move(b.x, b.y, { steps: 4 })
+  await page.mouse.up()
+}
+
+/** Least-squares y = c0 + c1 t + c2 t². */
+function quadraticFit(ts: number[], ys: number[]): [number, number, number] {
+  const S = (k: number) => ts.reduce((s, t) => s + t ** k, 0)
+  const Sy = (k: number) => ts.reduce((s, t, i) => s + t ** k * ys[i], 0)
+  const A = [
+    [S(0), S(1), S(2)],
+    [S(1), S(2), S(3)],
+    [S(2), S(3), S(4)],
+  ]
+  const b = [Sy(0), Sy(1), Sy(2)]
+  const det = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+  const D = det(A)
+  const col = (j: number) => A.map((row, i) => row.map((v, k) => (k === j ? b[i] : v)))
+  return [det(col(0)) / D, det(col(1)) / D, det(col(2)) / D]
+}
+
+test('steps to exact frames, including backwards and across keyframes', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await expect(page.getByText('WebCodecs (avc1.')).toBeVisible()
+
+  for (const f of [0, 1, 2, 9, 10, 11, 25, 42, 41, 17, 3, 30, 29]) {
+    await goToFrame(page, f)
+    await expect.poll(() => ballAt(page, truth.balls[f]), { message: `ball visible at frame ${f}` }).toBe(true)
+    // The ball moves ≥10 px per frame, so two frames away it must not be there.
+    for (const other of [f - 2, f + 2]) {
+      if (other >= 0 && other < truth.frames) expect(await ballAt(page, truth.balls[other])).toBe(false)
+    }
+  }
+})
+
+test('calibrate, mark a projectile, and recover g; survives a reload', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+
+  // Drag the calibration stick onto the 1 m reference bar.
+  const w = truth.width
+  const h = truth.height
+  await drag(page, { x: w / 3, y: h * 0.85 }, truth.bar.a)
+  await drag(page, { x: (w * 2) / 3, y: h * 0.85 }, truth.bar.b)
+  await expect(page.getByTestId('stick-length')).toHaveValue('1')
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await expect(page.getByText('100.00 px per m')).toBeVisible()
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+
+  // Mark the ball in every frame; each click advances one frame.
+  await page.getByRole('button', { name: 'Mark' }).click()
+  for (let f = 0; f < truth.frames; f++) {
+    const p = await toScreen(page, truth.balls[f])
+    await page.mouse.click(p.x, p.y)
+  }
+  await expect(page.getByTestId('frame-readout')).toContainText('frame 42 ')
+
+  const readTable = () =>
+    page.getByTestId('data-table').locator('tbody tr').evaluateAll((rows) =>
+      rows.map((r) => {
+        const cell = (k: string) => {
+          const text = r.querySelector(`[data-var="${k}"]`)!.textContent!
+          return text === '—' ? null : Number(text)
+        }
+        return { t: cell('t')!, x: cell('x'), y: cell('y'), vx: cell('vx'), ay: cell('ay') }
+      }),
+    )
+  const rows = await readTable()
+  expect(rows).toHaveLength(truth.frames)
+  expect(rows.every((r) => r.x !== null && r.y !== null)).toBe(true)
+
+  const [, vy0, halfA] = quadraticFit(
+    rows.map((r) => r.t),
+    rows.map((r) => r.y!),
+  )
+  expect(2 * halfA).toBeCloseTo(-truth.g, 1)
+  expect(vy0).toBeCloseTo(7, 1)
+  const inner = rows.slice(1, -1)
+  const meanAy = inner.reduce((s, r) => s + r.ay!, 0) / inner.length
+  const meanVx = inner.reduce((s, r) => s + r.vx!, 0) / inner.length
+  expect(meanAy).toBeGreaterThan(-truth.g - 0.3)
+  expect(meanAy).toBeLessThan(-truth.g + 0.3)
+  expect(meanVx).toBeCloseTo(3, 1)
+
+  // Undo removes the last mark; redo restores it.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(async () => (await readTable()).at(-1)!.x).toBeNull()
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect.poll(async () => (await readTable()).at(-1)!.x).not.toBeNull()
+
+  // Autosave + stored video bring the whole session back.
+  await page.waitForTimeout(800)
+  await page.reload()
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  await expect.poll(async () => (await readTable()).filter((r) => r.x !== null).length).toBe(truth.frames)
+  await expect(page.getByTestId('stick-length')).toHaveValue('1')
+})
+
+test('autotracks the projectile from a single mark', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await drag(page, { x: truth.width / 3, y: truth.height * 0.85 }, truth.bar.a)
+  await drag(page, { x: (truth.width * 2) / 3, y: truth.height * 0.85 }, truth.bar.b)
+
+  await page.getByRole('button', { name: 'Mark', exact: true }).click()
+  const p0 = await toScreen(page, truth.balls[0])
+  await page.mouse.click(p0.x, p0.y)
+  await page.keyboard.press('Home')
+  await page.getByRole('button', { name: 'Autotrack' }).click()
+  await expect(page.getByRole('status')).toContainText('through 42 frames')
+  await expect(page.getByTestId('frame-readout')).toContainText('frame 42 ')
+
+  const rows = await page.getByTestId('data-table').locator('tbody tr').evaluateAll((trs) =>
+    trs.map((r) => ({
+      t: Number(r.querySelector('[data-var="t"]')!.textContent),
+      y: r.querySelector('[data-var="y"]')!.textContent!,
+    })),
+  )
+  expect(rows.every((r) => r.y !== '—')).toBe(true)
+  const [, vy0, halfA] = quadraticFit(
+    rows.map((r) => r.t),
+    rows.map((r) => Number(r.y)),
+  )
+  expect(2 * halfA).toBeCloseTo(-truth.g, 1)
+  expect(vy0).toBeCloseTo(7, 1)
+
+  // The whole run is one undo step, leaving the hand-placed point.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.getByTestId('data-table').locator('[data-var="x"]:not(.missing)')).toHaveCount(1)
+})
+
+test('opens WebM through the <video> fallback', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, fixture('projectile.webm'))
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await expect(page.getByText('Browser video element')).toBeVisible()
+  for (const f of [10, 3, 30]) {
+    await goToFrame(page, f)
+    await expect.poll(() => ballAt(page, truth.balls[f])).toBe(true)
+  }
+})
+
+test('applies rotation metadata like phones record it', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, fixture('projectile-rotated.mp4'))
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await expect(page.getByText('480 × 640')).toBeVisible()
+  // Rotated 90° clockwise: raw (x, y) is displayed at (H − y, x).
+  for (const f of [0, 20]) {
+    await goToFrame(page, f)
+    const raw = truth.balls[f]
+    await expect.poll(() => ballAt(page, { x: truth.height - raw.y, y: raw.x })).toBe(true)
+  }
+})

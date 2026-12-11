@@ -1,0 +1,65 @@
+# Tracker
+
+A modern, browser-based take on [Open Source Physics Tracker](https://opensourcephysics.github.io/tracker-website/): open a video, calibrate a known length, mark an object frame by frame, and get its position, velocity and acceleration as plots and tables.
+
+It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. Videos never leave the device, and it installs as an offline-capable app (PWA).
+
+## Features
+
+- **Frame-accurate video**: MP4/MOV are decoded with WebCodecs (H.264, HEVC, VP9 and AV1 where the browser supports them). B-frames, variable frame rate and phone rotation metadata are handled. Other formats such as WebM fall back to the `<video>` element.
+- **Calibration**: a draggable calibration stick with an editable real-world length, plus a coordinate system you can move and rotate.
+- **Point-mass tracking**: multiple tracks. In Mark mode each click places a point and advances by the clip's step size. Points can be dragged, selected and deleted.
+- **Autotracking**: mark an object once and press Autotrack (A). Template matching with motion prediction follows it to the end of the clip at sub-pixel precision, stops where the match gets weak so you can re-mark and continue, and the whole run is a single undo step.
+- **Kinematics**: x, y, vₓ, vᵧ, |v|, aₓ, aᵧ, |a|, from central differences that stay exact with non-uniform timestamps.
+- **Analysis**: two plots with any variable against any other (click a point to jump to its frame), a data table and CSV export.
+- **Clip settings**: start and end frame, step size, and a frame-rate override for slow-motion footage.
+- **Projects**: autosaved to the browser (including the video, up to 1 GB), with save/load as `.tracker.json`, plus undo/redo.
+- Light and dark themes and a responsive layout down to phone width.
+
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| ← / → (⇧ for ×10) | Step through the clip |
+| Space | Play / pause |
+| Home / End | Clip start / end |
+| V / M / Esc | Select tool / Mark tool / back to Select (or stop autotracking) |
+| A | Autotrack from the current frame |
+| Delete | Delete the selected point |
+| ⌘Z / ⇧⌘Z | Undo / redo |
+| ⌘S / ⌘O | Save project / open video |
+| Wheel, double-click | Zoom / fit. Drag the background to pan. |
+
+## Development
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm test             # unit tests (Vitest)
+npm run test:e2e     # build + Playwright E2E in Google Chrome
+npm run lint
+```
+
+E2E tests use the installed **Google Chrome** (`channel: 'chrome'`), because open-source Chromium builds can't decode H.264. The fixture video is a synthetic projectile with a known g = 9.8 m/s². `npm run fixtures` regenerates it, and requires `ffmpeg`.
+
+### Layout
+
+```
+src/core/    pure TS: coordinate transforms, kinematics, project model (unit-tested)
+src/video/   mp4box + WebCodecs frame source, <video> fallback, frame cache
+src/state/   Zustand store with undo history; IndexedDB persistence
+src/ui/      Viewer (canvas + SVG overlay), Timeline, Plot, DataTable, panels
+e2e/         Playwright tests and fixtures
+```
+
+## Deploying
+
+It's a static site. On Vercel, import the repository (the build is detected automatically) or run `npx vercel --prod`. Serve it over HTTPS, which WebCodecs and the service worker require.
+
+## Roadmap
+
+ML point tracking in the browser (e.g. CoTracker via WebGPU), backwards autotracking, curve fitting, dynamic and analytic models, import of Tracker `.trk` files, vectors and center of mass, line profiles.
+
+## License
+
+MIT
