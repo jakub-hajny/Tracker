@@ -275,3 +275,52 @@ test('fits a parabola to the projectile and recovers g', async ({ page }) => {
   await page.mouse.click(first!.x + first!.width / 2, first!.y + first!.height / 2)
   await expect(page.getByTestId('frame-readout')).toContainText('frame 0 ')
 })
+
+test('draws velocity and acceleration vectors on the video', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await drag(page, { x: truth.width / 3, y: truth.height * 0.85 }, truth.bar.a)
+  await drag(page, { x: (truth.width * 2) / 3, y: truth.height * 0.85 }, truth.bar.b)
+  await page.getByRole('button', { name: 'Mark', exact: true }).click()
+  const p0 = await toScreen(page, truth.balls[0])
+  await page.mouse.click(p0.x, p0.y)
+  await page.keyboard.press('Home')
+  await page.getByRole('button', { name: 'Autotrack' }).click()
+  await expect(page.getByRole('status')).toContainText('through 42 frames')
+  await page.keyboard.press('Escape')
+  await goToFrame(page, 10)
+
+  const arrow = (kind: string) =>
+    page.locator(`[data-vector="${kind}"]`).first().locator('line').first().evaluate((l) => {
+      const n = (a: string) => Number(l.getAttribute(a))
+      return { x1: n('x1'), y1: n('y1'), dx: n('x2') - n('x1'), dy: n('y2') - n('y1') }
+    })
+
+  await expect(page.locator('[data-vector]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Velocity vectors' }).click()
+  await page.getByRole('button', { name: 'Acceleration vectors' }).click()
+  await expect(page.locator('[data-vector="velocity"]')).toHaveCount(1)
+
+  // Both start at the ball. Velocity at t = 1/3 s is (3, 7 − 9.8/3) m/s; image y points down.
+  const v = await arrow('velocity')
+  expect(v.x1).toBeCloseTo(truth.balls[10].x, -1)
+  expect(v.y1).toBeCloseTo(truth.balls[10].y, -1)
+  const vy = 7 - truth.g * (10 / truth.fps)
+  expect(Math.atan2(-v.dy, v.dx)).toBeCloseTo(Math.atan2(vy, 3), 1)
+  // Acceleration points straight down.
+  const a = await arrow('acceleration')
+  expect(Math.atan2(-a.dy, a.dx)).toBeCloseTo(-Math.PI / 2, 1)
+
+  // The length slider scales the arrows.
+  const before = Math.hypot(v.dx, v.dy)
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await page.getByLabel('Length', { exact: true }).fill('1')
+  await expect.poll(async () => {
+    const w = await arrow('velocity')
+    return Math.hypot(w.dx, w.dy) / before
+  }).toBeGreaterThan(1.8)
+
+  // A motion diagram puts one arrow on every frame that has a velocity.
+  await page.getByLabel('At every marked frame').check()
+  await expect(page.locator('[data-vector="velocity"]')).toHaveCount(truth.frames - 2)
+})

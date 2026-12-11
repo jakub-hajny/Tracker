@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { defaultTemplateRadius } from '../core/autotrack'
 import { pixelsPerUnit } from '../core/coords'
+import { formatNumber } from '../core/kinematics'
 import { useStore } from '../state/store'
 import { DataTable } from './DataTable'
 import { NumberField } from './fields'
@@ -145,6 +146,8 @@ function Setup() {
         </p>
       </div>
 
+      <Vectors />
+
       <div className="section">
         <h3>Autotrack</h3>
         <div className="form-grid">
@@ -200,5 +203,52 @@ function Setup() {
         </div>
       )}
     </>
+  )
+}
+
+function Vectors() {
+  const show = useStore((s) => s.show)
+  const length = useStore((s) => s.vectorLength)
+  const { toggle, setVectorLength } = useStore.getState()
+  return (
+    <div className="section">
+      <h3>Vectors</h3>
+      <div className="form-grid">
+        <label>Show</label>
+        <span className="inline">
+          <label className="inline">
+            <input type="checkbox" checked={show.velocity} onChange={() => toggle('velocity')} /> Velocity
+          </label>
+          <label className="inline">
+            <input type="checkbox" checked={show.acceleration} onChange={() => toggle('acceleration')} /> Acceleration
+          </label>
+        </span>
+        <label>Where</label>
+        <span className="inline">
+          <label className="inline">
+            <input type="checkbox" checked={show.vectorsEverywhere} onChange={() => toggle('vectorsEverywhere')} />
+            At every marked frame
+          </label>
+        </span>
+        <label htmlFor="vector-length">Length</label>
+        <span className="inline">
+          <input
+            id="vector-length"
+            type="range"
+            min={-2}
+            max={2}
+            step={0.1}
+            value={Math.log2(length)}
+            onChange={(e) => setVectorLength(2 ** Number(e.target.value))}
+            onDoubleClick={() => setVectorLength(1)}
+          />
+          <span className="muted">×{formatNumber(length, 2)}</span>
+        </span>
+      </div>
+      <p className="muted" style={{ marginBottom: 0 }}>
+        Arrows start at each tracked point. Velocity is solid, acceleration dashed. Lengths are scaled so a typical
+        vector is easy to see; double-click the slider to reset it.
+      </p>
+    </div>
   )
 }

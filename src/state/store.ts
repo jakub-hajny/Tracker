@@ -31,7 +31,17 @@ interface State {
   activeTrackId: string | null
   selection: PointSelection | null
   playing: boolean
-  show: { axes: boolean; stick: boolean; trails: boolean }
+  show: {
+    axes: boolean
+    stick: boolean
+    trails: boolean
+    velocity: boolean
+    acceleration: boolean
+    /** Draw vectors at every marked frame (a motion diagram), not just the current one. */
+    vectorsEverywhere: boolean
+  }
+  /** Multiplies the automatic vector length. */
+  vectorLength: number
   autotrack: AutotrackState
   notice: string | null
 
@@ -50,6 +60,7 @@ interface State {
   setTool(tool: Tool): void
   setPlaying(playing: boolean): void
   toggle(key: keyof State['show']): void
+  setVectorLength(length: number): void
   setAutotrack(patch: Partial<AutotrackState>): void
   notify(notice: string | null): void
   select(selection: PointSelection | null): void
@@ -75,7 +86,8 @@ export const useStore = create<State>()((set, get) => ({
   activeTrackId: null,
   selection: null,
   playing: false,
-  show: { axes: true, stick: true, trails: true },
+  show: { axes: true, stick: true, trails: true, velocity: false, acceleration: false, vectorsEverywhere: false },
+  vectorLength: 1,
   autotrack: { running: false, score: null, templateRadius: null, minScore: 0.7 },
   notice: null,
 
@@ -157,6 +169,10 @@ export const useStore = create<State>()((set, get) => ({
 
   toggle(key) {
     set((s) => ({ show: { ...s.show, [key]: !s.show[key] } }))
+  },
+
+  setVectorLength(vectorLength) {
+    set({ vectorLength })
   },
 
   setAutotrack(patch) {

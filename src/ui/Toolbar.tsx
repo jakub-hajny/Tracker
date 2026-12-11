@@ -126,6 +126,18 @@ function FileMenu({ onNew, onProjects, onOpenVideo, onImport }: FileActions) {
   )
 }
 
+/** A letter with a vector arrow over it, drawn rather than relying on a combining glyph. */
+function VecLetter({ letter }: { letter: string }) {
+  return (
+    <span className="vec-letter">
+      <svg width="11" height="5" viewBox="0 0 11 5" aria-hidden>
+        <path d="M0.5 2.5H9M7 0.75L9.75 2.5L7 4.25" fill="none" stroke="currentColor" strokeWidth="1.1" />
+      </svg>
+      {letter}
+    </span>
+  )
+}
+
 function ProjectName() {
   const name = useStore((s) => s.project.name)
   const blank = useStore((s) => !s.projectId && !s.project.video && !s.project.tracks.length)
@@ -253,6 +265,24 @@ export function Toolbar(actions: FileActions) {
         <button className="btn" aria-pressed={show.trails} title="Show trails" aria-label="Trails" onClick={() => toggle('trails')}>
           <Eye size={14} />
           <span className="label">Trails</span>
+        </button>
+        <button
+          className="btn vec-toggle"
+          aria-pressed={show.velocity}
+          title="Show velocity vectors"
+          aria-label="Velocity vectors"
+          onClick={() => toggle('velocity')}
+        >
+          <VecLetter letter="v" />
+        </button>
+        <button
+          className="btn vec-toggle"
+          aria-pressed={show.acceleration}
+          title="Show acceleration vectors"
+          aria-label="Acceleration vectors"
+          onClick={() => toggle('acceleration')}
+        >
+          <VecLetter letter="a" />
         </button>
       </div>
       <button className="btn" title={`Theme: ${theme}`} onClick={cycleTheme}>

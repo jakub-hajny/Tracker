@@ -8,8 +8,11 @@ import {
   type ReactNode,
 } from 'react'
 import { screenAngle } from '../core/coords'
-import { clipFrames, type Vec2 } from '../core/project'
+import type { KinematicRow } from '../core/kinematics'
+import { clipFrames, type Calibration, type Vec2 } from '../core/project'
+import { autoVectorScale, worldVectorToImage } from '../core/vectors'
 import { useStore } from '../state/store'
+import { useKinematics } from './useKinematics'
 
 type DragKind = 'stickA' | 'stickB' | 'stick' | 'origin' | 'axis' | 'point' | 'pan'
 
@@ -272,6 +275,9 @@ export function Viewer({ onOpen, onSample, home }: { onOpen: () => void; onSampl
           <svg viewBox={`0 0 ${vw} ${vh}`}>
             {show.axes && <Axes origin={cal.origin} angle={cal.angle} k={k} size={vw + vh} />}
             {show.stick && <Stick a={cal.stick.a} b={cal.stick.b} k={k} />}
+            {(show.velocity || show.acceleration) && (
+              <Vectors cal={cal} frame={frame} k={k} diagonal={Math.hypot(vw, vh)} />
+            )}
             {project.tracks.map((track) => {
               const isActive = track.id === activeTrackId
               return (
@@ -347,6 +353,128 @@ export function Viewer({ onOpen, onSample, home }: { onOpen: () => void; onSampl
         </div>
       )}
     </div>
+  )
+}
+
+type VectorKind = 'velocity' | 'acceleration'
+
+const VECTOR_PARTS: Record<VectorKind, { x: 'vx' | 'ax'; y: 'vy' | 'ay'; mag: 'v' | 'a'; label: string }> = {
+  velocity: { x: 'vx', y: 'vy', mag: 'v', label: 'v' },
+  acceleration: { x: 'ax', y: 'ay', mag: 'a', label: 'a' },
+}
+
+/** Velocity and acceleration arrows on the tracked points, sized automatically per kind. */
+function Vectors({ cal, frame, k, diagonal }: { cal: Calibration; frame: number; k: number; diagonal: number }) {
+  const data = useKinematics()
+  const show = useStore((s) => s.show)
+  const length = useStore((s) => s.vectorLength)
+  const kinds = (['velocity', 'acceleration'] as const).filter((kind) => show[kind])
+
+  return (
+    <g className="vectors" pointerEvents="none">
+      {kinds.map((kind) => {
+        const part = VECTOR_PARTS[kind]
+        const mags = data.flatMap(({ rows }) => rows.map((r) => r[part.mag]).filter((m): m is number => m !== null))
+        const auto = autoVectorScale(mags, cal, diagonal)
+        if (auto === null) return null
+        const seconds = auto * length
+        return data.map(({ track, rows }) => {
+          const shown = show.vectorsEverywhere ? rows : rows.filter((r) => r.frame === frame)
+          return shown.map((r) => (
+            <VectorArrow
+              key={`${kind}-${track.id}-${r.frame}`}
+              kind={kind}
+              row={r}
+              tail={track.points[r.frame]}
+              cal={cal}
+              seconds={seconds}
+              color={track.color}
+              k={k}
+              faint={show.vectorsEverywhere && r.frame !== frame}
+            />
+          ))
+        })
+      })}
+    </g>
+  )
+}
+
+function VectorArrow(props: {
+  kind: VectorKind
+  row: KinematicRow
+  tail: Vec2 | undefined
+  cal: Calibration
+  seconds: number
+  color: string
+  k: number
+  faint: boolean
+}) {
+  const { kind, row, tail, cal, seconds, color, k, faint } = props
+  const part = VECTOR_PARTS[kind]
+  const vx = row[part.x]
+  const vy = row[part.y]
+  if (!tail || vx === null || vy === null) return null
+  const d = worldVectorToImage(cal, { x: vx, y: vy }, seconds)
+  const len = Math.hypot(d.x, d.y)
+  if (len < 0.5 * k) return null
+  const ux = d.x / len
+  const uy = d.y / len
+  const tip = { x: tail.x + d.x, y: tail.y + d.y }
+  // Head stays a constant size on screen, but never longer than half the arrow.
+  const head = Math.min((faint ? 7 : 10) * k, len * 0.5)
+  const w = head * 0.5
+  const base = { x: tip.x - ux * head, y: tip.y - uy * head }
+  const stroke = (faint ? 1.5 : 2.25) * k
+  const accel = kind === 'acceleration'
+  return (
+    <g opacity={faint ? 0.75 : 1} data-vector={kind} data-frame={row.frame}>
+      <line
+        x1={tail.x}
+        y1={tail.y}
+        x2={base.x}
+        y2={base.y}
+        stroke="#000"
+        strokeOpacity={0.45}
+        strokeWidth={stroke + 2 * k}
+        strokeLinecap="round"
+      />
+      <line
+        x1={tail.x}
+        y1={tail.y}
+        x2={base.x}
+        y2={base.y}
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={accel ? `${4 * k} ${2.5 * k}` : undefined}
+      />
+      <path
+        d={`M${tip.x} ${tip.y}L${base.x - uy * w} ${base.y + ux * w}L${base.x + uy * w} ${base.y - ux * w}Z`}
+        fill={accel ? '#fff' : color}
+        stroke={accel ? color : '#000'}
+        strokeOpacity={accel ? 1 : 0.45}
+        strokeWidth={(accel ? 1.75 : 1) * k}
+        strokeLinejoin="round"
+      />
+      {!faint && (
+        <text
+          x={tip.x + ux * 6 * k + uy * 6 * k}
+          y={tip.y + uy * 6 * k - ux * 6 * k}
+          fill={color}
+          stroke="#000"
+          strokeOpacity={0.6}
+          strokeWidth={3 * k}
+          paintOrder="stroke"
+          fontSize={14 * k}
+          fontStyle="italic"
+          fontWeight={600}
+          textAnchor="middle"
+          dominantBaseline="middle"
+        >
+          {part.label}
+        </text>
+      )}
+    </g>
   )
 }
 
