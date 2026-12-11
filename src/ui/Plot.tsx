@@ -19,6 +19,16 @@ function niceTicks(lo: number, hi: number, count = 5): number[] {
   return ticks
 }
 
+/** Tick labels with just enough decimals to tell neighbouring ticks apart. */
+function tickLabel(v: number, ticks: number[]): string {
+  const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0
+  if (!step || Math.abs(v) >= 1e5 || step < 1e-4) return formatNumber(v, 3)
+  // As many decimals as the step itself needs: 0.25 → 2, 0.002 → 3.
+  let decimals = 0
+  while (decimals < 8 && Math.abs(step * 10 ** decimals - Math.round(step * 10 ** decimals)) > 1e-6) decimals++
+  return Number(v.toFixed(decimals)).toString()
+}
+
 function extent(values: number[]): [number, number] {
   if (!values.length) return [0, 1]
   let lo = Math.min(...values)
@@ -27,6 +37,13 @@ function extent(values: number[]): [number, number] {
     const d = Math.abs(lo) * 0.1 || 1
     lo -= d
     hi += d
+  }
+  // Don't zoom into rounding noise: a quantity constant to 0.1% (say, conserved energy) plots flat.
+  const minSpan = Math.max(Math.abs(lo), Math.abs(hi)) * 1e-3
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2
+    lo = mid - minSpan / 2
+    hi = mid + minSpan / 2
   }
   const pad = (hi - lo) * 0.06
   return [lo - pad, hi + pad]
@@ -76,6 +93,8 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
   const sx = (v: number) => PAD.l + ((v - x0) / (x1 - x0)) * iw
   const sy = (v: number) => PAD.t + (1 - (v - y0) / (y1 - y0)) * ih
 
+  const yTicks = niceTicks(y0, y1)
+  const xTicks = niceTicks(x0, x1, Math.max(2, Math.floor(iw / 60)))
   const fromSx = (px: number) => x0 + ((px - PAD.l) / iw) * (x1 - x0)
   const unitOf = (v: Variable) => VARIABLES.find((x) => x.key === v)!.unit(units)
   const labelOf = (v: Variable) => VARIABLES.find((x) => x.key === v)!.label
@@ -225,19 +244,19 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
           <rect className="fit-range" x={band[0]} y={PAD.t} width={Math.max(1, band[1] - band[0])} height={ih} />
         )}
         <g className="axis">
-          {niceTicks(y0, y1).map((v) => (
+          {yTicks.map((v) => (
             <g key={`y${v}`}>
               <line className={v === 0 ? 'zero' : 'gridline'} x1={PAD.l} x2={PAD.l + iw} y1={sy(v)} y2={sy(v)} />
               <text x={PAD.l - 6} y={sy(v) + 3} textAnchor="end">
-                {formatNumber(v, 3)}
+                {tickLabel(v, yTicks)}
               </text>
             </g>
           ))}
-          {niceTicks(x0, x1, Math.max(2, Math.floor(iw / 60))).map((v) => (
+          {xTicks.map((v) => (
             <g key={`x${v}`}>
               <line className={v === 0 ? 'zero' : 'gridline'} y1={PAD.t} y2={PAD.t + ih} x1={sx(v)} x2={sx(v)} />
               <text x={sx(v)} y={HEIGHT - 6} textAnchor="middle">
-                {formatNumber(v, 3)}
+                {tickLabel(v, xTicks)}
               </text>
             </g>
           ))}

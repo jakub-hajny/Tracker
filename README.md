@@ -11,6 +11,7 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 - **Point-mass tracking**: multiple tracks. In Mark mode each click places a point and advances by the clip's step size. Points can be dragged, selected and deleted.
 - **Autotracking**: mark an object once and press Autotrack (A). Template matching with motion prediction follows it to the end of the clip at sub-pixel precision, stops where the match gets weak so you can re-mark and continue, and the whole run is a single undo step.
 - **Kinematics**: x, y, vₓ, vᵧ, |v|, aₓ, aᵧ, |a|, from central differences that stay exact with non-uniform timestamps.
+- **Momentum and energy**: pₓ, pᵧ, |p|, kinetic energy K, potential energy U = m·g·y and total energy E, from each track's mass and an adjustable g (converted for cm, mm, ft and other common units).
 - **Analysis**: two plots with any variable against any other (click a point to jump to its frame), a data table and CSV export.
 - **Vectors**: velocity and acceleration arrows drawn on the video at the current frame, or at every marked frame as a motion diagram. Lengths scale automatically and can be adjusted.
 - **Curve fitting**: linear, quadratic, cubic, exponential and sinusoid fits on any plot, with each parameter's value and unit, R² and the number of points. Drag across a plot to fit part of the data.

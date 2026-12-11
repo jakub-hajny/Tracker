@@ -2,7 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { defaultTemplateRadius } from '../core/autotrack'
 import { pixelsPerUnit } from '../core/coords'
-import { formatNumber } from '../core/kinematics'
+import { formatNumber, gravityIn, STANDARD_GRAVITY } from '../core/kinematics'
 import { useStore } from '../state/store'
 import { DataTable } from './DataTable'
 import { NumberField } from './fields'
@@ -47,6 +47,7 @@ function Setup() {
   const tracks = useStore((s) => s.project.tracks)
   const activeTrackId = useStore((s) => s.activeTrackId)
   const cal = useStore((s) => s.project.calibration)
+  const gravity = useStore((s) => s.project.gravity ?? STANDARD_GRAVITY)
   const video = useStore((s) => s.video)
   const autotrack = useStore((s) => s.autotrack)
   const { setAutotrack, addTrack, updateTrack, removeTrack, setActiveTrack, edit } = useStore.getState()
@@ -87,6 +88,16 @@ function Setup() {
                 e.stopPropagation()
               }}
             />
+            <span className="inline mass" onClick={(e) => e.stopPropagation()}>
+              <NumberField
+                label={`Mass of ${t.name}`}
+                value={t.mass}
+                step={0.1}
+                min={0}
+                onCommit={(v) => v !== null && v > 0 && updateTrack(t.id, { mass: v })}
+              />
+              <span className="muted">kg</span>
+            </span>
             <span className="count">{Object.keys(t.points).length} pts</span>
             <button
               className="btn danger"
@@ -130,6 +141,18 @@ function Setup() {
           <span className="muted">
             {pixelsPerUnit(cal).toFixed(2)} px per {cal.units}
           </span>
+          <label>Gravity g</label>
+          <span className="inline">
+            <NumberField
+              label="Gravity"
+              value={gravity}
+              step={0.01}
+              onCommit={(v) =>
+                v !== null && v >= 0 && edit((p) => ({ ...p, gravity: v === STANDARD_GRAVITY ? undefined : v }))
+              }
+            />
+            m/s²
+          </span>
           <label>Axis angle</label>
           <span className="inline">
             <NumberField
@@ -142,7 +165,9 @@ function Setup() {
         </div>
         <p className="muted" style={{ marginBottom: 0 }}>
           Drag the green stick's ends onto something of known length in the video. Drag the yellow origin to move the
-          axes, and the handle on the x axis to rotate them.
+          axes, and the handle on the x axis to rotate them. Potential energy U = m·g·y counts height from the origin,
+          so keep the y axis pointing up.
+          {gravityIn(cal.units) === null && ` U and E need a length unit of m, cm, mm, km, ft, in or yd.`}
         </p>
       </div>
 

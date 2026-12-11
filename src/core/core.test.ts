@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { imageToWorld, pixelsPerUnit, screenAngle, worldToImage } from './coords'
-import { clipTimes, computeKinematics, toCSV } from './kinematics'
+import { clipTimes, computeKinematics, gravityIn, toCSV } from './kinematics'
 import {
   clipFrames,
   defaultCalibration,
@@ -107,9 +107,45 @@ describe('kinematics', () => {
     const clip = { startFrame: 0, endFrame: 2, stepSize: 1, fpsOverride: null }
     const csv = toCSV(computeKinematics(track, cal, clip, frameTimes), 'm')
     const [header, first] = csv.trim().split('\n')
-    expect(header).toBe('frame,t (s),x (m),y (m),vx (m/s),vy (m/s),v (m/s),ax (m/s²),ay (m/s²),a (m/s²)')
-    expect(first.startsWith('0,0,')).toBe(true)
-    expect(first.endsWith(',,,,,,')).toBe(true)
+    expect(header).toBe(
+      'frame,t (s),x (m),y (m),vx (m/s),vy (m/s),v (m/s),ax (m/s²),ay (m/s²),a (m/s²),' +
+        'px (kg·m/s),py (kg·m/s),p (kg·m/s),K (J),U (J),E (J)',
+    )
+    const cells = first.split(',')
+    expect(cells.slice(0, 2)).toEqual(['0', '0'])
+    // The first frame has a position, so U, but no velocity, so no p, K or E.
+    expect(cells.slice(4, 14).every((c) => c === '')).toBe(true)
+    expect(cells[14]).not.toBe('')
+    expect(cells[15]).toBe('')
+  })
+
+  it('conserves mechanical energy in free fall and scales momentum with mass', () => {
+    const track = { ...projectile(frameTimes), mass: 2 }
+    const clip = { startFrame: 0, endFrame: 39, stepSize: 1, fpsOverride: null }
+    const rows = computeKinematics(track, { ...cal, angle: 0 }, clip, frameTimes, g)
+    const inner = rows.slice(1, -1)
+    // Released from the origin at (2, 5) m/s: E = ½·2·(2² + 5²) = 29 J throughout.
+    for (const r of inner) {
+      expect(r.E).toBeCloseTo(29, 6)
+      expect(r.K! + r.U!).toBeCloseTo(r.E!, 9)
+      expect(r.px).toBeCloseTo(4, 6)
+      expect(r.p).toBeCloseTo(2 * r.v!, 9)
+    }
+    expect(rows[0].U).toBeCloseTo(0, 9)
+    expect(rows[0].K).toBeNull()
+  })
+
+  it('converts g to the length unit, and leaves U blank for units it does not know', () => {
+    expect(gravityIn('m')).toBe(9.81)
+    expect(gravityIn('cm')).toBeCloseTo(981, 9)
+    expect(gravityIn('ft', 9.80665)).toBeCloseTo(32.174, 3)
+    expect(gravityIn('px')).toBeNull()
+    const track = projectile(frameTimes)
+    const clip = { startFrame: 0, endFrame: 5, stepSize: 1, fpsOverride: null }
+    const rows = computeKinematics(track, { ...cal, angle: 0, units: 'furlong' }, clip, frameTimes)
+    expect(rows[2].K).not.toBeNull()
+    expect(rows[2].U).toBeNull()
+    expect(rows[2].E).toBeNull()
   })
 })
 

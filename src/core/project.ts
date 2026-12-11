@@ -47,6 +47,8 @@ export interface Project {
   clip: ClipSettings
   calibration: Calibration
   tracks: Track[]
+  /** Gravitational acceleration in m/s² for potential energy; standard gravity when absent. */
+  gravity?: number
 }
 
 export const PROJECT_VERSION = 1

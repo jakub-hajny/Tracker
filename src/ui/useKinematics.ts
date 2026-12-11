@@ -13,8 +13,13 @@ export function useKinematics(): TrackData[] {
   const calibration = useStore((s) => s.project.calibration)
   const clip = useStore((s) => s.project.clip)
   const frameTimes = useStore((s) => s.video?.info.frameTimes)
+  const gravity = useStore((s) => s.project.gravity)
   return useMemo(
-    () => tracks.map((track) => ({ track, rows: computeKinematics(track, calibration, clip, frameTimes ?? []) })),
-    [tracks, calibration, clip, frameTimes],
+    () =>
+      tracks.map((track) => ({
+        track,
+        rows: computeKinematics(track, calibration, clip, frameTimes ?? [], gravity),
+      })),
+    [tracks, calibration, clip, frameTimes, gravity],
   )
 }

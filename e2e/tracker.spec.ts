@@ -324,3 +324,53 @@ test('draws velocity and acceleration vectors on the video', async ({ page }) =>
   await page.getByLabel('At every marked frame').check()
   await expect(page.locator('[data-vector="velocity"]')).toHaveCount(truth.frames - 2)
 })
+
+test('computes momentum and energy from the track mass and g', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await drag(page, { x: truth.width / 3, y: truth.height * 0.85 }, truth.bar.a)
+  await drag(page, { x: (truth.width * 2) / 3, y: truth.height * 0.85 }, truth.bar.b)
+  await page.getByRole('button', { name: 'Mark', exact: true }).click()
+  for (let f = 0; f < truth.frames; f++) {
+    const p = await toScreen(page, truth.balls[f])
+    await page.mouse.click(p.x, p.y)
+  }
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  const mass = page.getByLabel('Mass of mass 1')
+  await mass.fill('0.5')
+  await mass.press('Enter')
+  const gravity = page.getByLabel('Gravity', { exact: true })
+  await gravity.fill('9.8')
+  await gravity.press('Enter')
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+
+  const table = page.getByTestId('data-table')
+  await expect(table.locator('thead')).toContainText('kg·m/s')
+  await expect(table.locator('thead')).toContainText('J')
+  const column = (key: string) =>
+    table.locator(`tbody [data-var="${key}"]`).evaluateAll((cells) =>
+      cells.map((c) => (c.textContent === '—' ? null : Number(c.textContent!.replace('−', '-')))),
+    )
+  const inner = <T,>(xs: T[]) => xs.slice(1, -1) as Exclude<T, null>[]
+
+  // Momentum along x is m·vₓ = 0.5 · 3.
+  for (const px of inner(await column('px'))) expect(px).toBeCloseTo(1.5, 1)
+  // Kinetic and potential energy trade off; the total stays put.
+  const E = inner(await column('E'))
+  const K = inner(await column('K'))
+  const U = inner(await column('U'))
+  const mean = E.reduce((s, e) => s + e, 0) / E.length
+  for (const e of E) expect(Math.abs(e - mean) / mean).toBeLessThan(0.02)
+  expect(Math.max(...K) - Math.min(...K)).toBeGreaterThan(0.5)
+  expect(Math.max(...U) - Math.min(...U)).toBeGreaterThan(0.5)
+
+  // Doubling the mass doubles the kinetic energy.
+  const k10 = K[9]
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await mass.fill('1')
+  await mass.press('Enter')
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+  await expect.poll(async () => inner(await column('K'))[9] / k10).toBeCloseTo(2, 2)
+})

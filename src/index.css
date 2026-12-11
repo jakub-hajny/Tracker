@@ -612,6 +612,15 @@ label.inline {
   flex: 1;
 }
 
+.track-row .mass {
+  gap: 4px;
+}
+
+.track-row .mass .field.num {
+  width: 58px;
+  height: 26px;
+}
+
 .track-row .count {
   font-size: 11px;
   color: var(--text-3);
