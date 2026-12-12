@@ -24,9 +24,19 @@ export interface KinematicRow {
   E: number | null
 }
 
-export type Variable = Exclude<keyof KinematicRow, 'frame'>
+/** A kinematic row plus any data-function columns, keyed by function name. */
+export type DataRow = KinematicRow & Record<string, number | null>
 
-export const VARIABLES: { key: Variable; label: string; unit: (u: string) => string }[] = [
+/** A built-in quantity or a data function's name. */
+export type Variable = string
+
+export interface VariableInfo {
+  key: Variable
+  label: string
+  unit: (lengthUnit: string) => string
+}
+
+export const VARIABLES: VariableInfo[] = [
   { key: 't', label: 't', unit: () => 's' },
   { key: 'x', label: 'x', unit: (u) => u },
   { key: 'y', label: 'y', unit: (u) => u },
@@ -138,10 +148,15 @@ export function formatNumber(v: number | null, digits = 4): string {
   return Number(v.toPrecision(digits)).toString()
 }
 
-export function toCSV(rows: KinematicRow[], units: string): string {
-  const header = ['frame', ...VARIABLES.map((v) => `${v.key} (${v.unit(units)})`)]
-  const lines = rows.map((r) =>
-    [r.frame, ...VARIABLES.map((v) => (r[v.key] === null ? '' : String(r[v.key])))].join(','),
-  )
+/** Built-in variables followed by the given data functions. */
+export function variablesWith(functions: { name: string; unit: string }[]): VariableInfo[] {
+  return [...VARIABLES, ...functions.map((f) => ({ key: f.name, label: f.name, unit: () => f.unit }))]
+}
+
+export function toCSV(rows: KinematicRow[], units: string, variables: VariableInfo[] = VARIABLES): string {
+  const cell = (v: unknown) => (typeof v === 'number' ? String(v) : '')
+  const quote = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
+  const header = ['frame', ...variables.map((v) => quote(v.unit(units) ? `${v.key} (${v.unit(units)})` : v.key))]
+  const lines = rows.map((r) => [r.frame, ...variables.map((v) => cell((r as DataRow)[v.key]))].join(','))
   return [header.join(','), ...lines].join('\n') + '\n'
 }

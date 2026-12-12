@@ -417,3 +417,83 @@ test('autotracks backward from a mark on the last frame', async ({ page }) => {
   await page.keyboard.press('Shift+A')
   await expect(page.getByRole('status')).toContainText('first frame of the clip')
 })
+
+test('defines data functions and uses them in the table, plots and CSV', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await drag(page, { x: truth.width / 3, y: truth.height * 0.85 }, truth.bar.a)
+  await drag(page, { x: (truth.width * 2) / 3, y: truth.height * 0.85 }, truth.bar.b)
+  await page.getByRole('button', { name: 'Mark', exact: true }).click()
+  for (let f = 0; f < truth.frames; f++) {
+    const p = await toScreen(page, truth.balls[f])
+    await page.mouse.click(p.x, p.y)
+  }
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  const mass = page.getByLabel('Mass of mass 1')
+  await mass.fill('0.5')
+  await mass.press('Enter')
+
+  // Fy = m·ay, the net vertical force.
+  await page.getByRole('button', { name: 'Add' }).nth(1).click()
+  const name = page.getByLabel('Function name')
+  await name.fill('Fy')
+  await name.press('Enter')
+  await page.getByLabel('Expression for Fy').fill('m * ay')
+  await page.getByLabel('Expression for Fy').press('Enter')
+  await page.getByLabel('Unit of Fy').fill('N')
+  await page.getByLabel('Unit of Fy').press('Enter')
+
+  // A second function built on the first, then a mistake and its fix.
+  await page.getByRole('button', { name: 'Add' }).nth(1).click()
+  await page.getByLabel('Function name').nth(1).fill('ratio')
+  await page.getByLabel('Function name').nth(1).press('Enter')
+  const ratio = page.getByLabel('Expression for ratio')
+  await ratio.fill('Fy / (m * g')
+  await ratio.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Missing “)”')
+  await ratio.fill('Fy / (m * g)')
+  await ratio.press('Enter')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+  const table = page.getByTestId('data-table')
+  await expect(table.locator('thead')).toContainText('Fy')
+  await expect(table.locator('thead')).toContainText('N')
+  const column = (key: string) =>
+    table.locator(`tbody [data-var="${key}"]`).evaluateAll((cells) =>
+      cells.map((c) => (c.textContent === '—' ? null : Number(c.textContent!.replace('−', '-')))),
+    )
+  const fy = (await column('Fy')).slice(1, -1) as number[]
+  for (const v of fy) expect(v).toBeCloseTo(-0.5 * truth.g, 1)
+  // g is 9.81 by default and the clip uses 9.8, so the ratio is just under −1.
+  for (const v of (await column('ratio')).slice(1, -1) as number[]) expect(v).toBeCloseTo(-1, 1)
+  expect((await column('Fy'))[0]).toBeNull()
+
+  // Functions are plot variables, and fits know their unit.
+  const plot = page.locator('.plot').nth(1)
+  await plot.getByLabel('Y variable').selectOption('Fy')
+  await plot.getByLabel('Fit').selectOption('linear')
+  await expect(plot.getByTestId('fit-readout')).toContainText('Fy = A·t + B')
+  await expect(plot.getByTestId('fit-readout')).toContainText('N/s')
+
+  // CSV export includes them.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'CSV' }).click()
+  const csv = await (await (await download).createReadStream()).toArray()
+  expect(Buffer.concat(csv).toString().split('\n')[0]).toContain(',Fy (N),ratio')
+
+  // They are saved with the project.
+  await page.waitForTimeout(800)
+  await page.reload()
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  await expect(page.getByTestId('data-table').locator('thead')).toContainText('ratio')
+
+  // Deleting Fy breaks ratio, which says why, and the plot falls back to y.
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await page.getByRole('button', { name: 'Delete Fy' }).click()
+  await expect(page.getByRole('alert')).toContainText('Unknown variable Fy')
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+  await expect(page.getByTestId('data-table').locator('thead')).not.toContainText('ratio')
+})

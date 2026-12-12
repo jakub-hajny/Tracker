@@ -1080,3 +1080,48 @@ table.data tbody tr.current {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 }
+
+/* ---------- Data functions ---------- */
+
+.fn-row {
+  margin-bottom: 6px;
+}
+
+.fn-inputs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fn-name {
+  width: 64px;
+  font-family: var(--mono);
+}
+
+.fn-expr {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+}
+
+.fn-expr.invalid {
+  border-color: var(--danger);
+}
+
+.fn-unit {
+  width: 56px;
+}
+
+.fn-error {
+  margin: 2px 0 0 68px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.section code {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}

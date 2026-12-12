@@ -1,14 +1,15 @@
 import { Download } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { formatNumber, toCSV, VARIABLES } from '../core/kinematics'
+import { formatNumber, toCSV } from '../core/kinematics'
 import { downloadText } from '../state/persist'
 import { useStore } from '../state/store'
-import type { TrackData } from './useKinematics'
+import { useVariables, type TrackData } from './useKinematics'
 
 export function DataTable({ data }: { data: TrackData | null }) {
   const frame = useStore((s) => s.frame)
   const units = useStore((s) => s.project.calibration.units)
   const projectName = useStore((s) => s.project.name)
+  const variables = useVariables()
   const bodyRef = useRef<HTMLTableSectionElement>(null)
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function DataTable({ data }: { data: TrackData | null }) {
         <button
           className="btn"
           disabled={!marked.length}
-          onClick={() => downloadText(`${projectName} - ${track.name}.csv`, toCSV(rows, units), 'text/csv')}
+          onClick={() => downloadText(`${projectName} - ${track.name}.csv`, toCSV(rows, units, variables), 'text/csv')}
         >
           <Download size={14} /> CSV
         </button>
@@ -38,7 +39,7 @@ export function DataTable({ data }: { data: TrackData | null }) {
           <thead>
             <tr>
               <th>frame</th>
-              {VARIABLES.map((v) => (
+              {variables.map((v) => (
                 <th key={v.key}>
                   {v.label}
                   <small>{v.unit(units)}</small>
@@ -54,11 +55,14 @@ export function DataTable({ data }: { data: TrackData | null }) {
                 onClick={() => useStore.getState().setFrame(r.frame)}
               >
                 <td>{r.frame}</td>
-                {VARIABLES.map((v) => (
-                  <td key={v.key} data-var={v.key} className={r[v.key] === null ? 'missing' : ''}>
-                    {r[v.key] === null ? '—' : formatNumber(r[v.key])}
-                  </td>
-                ))}
+                {variables.map((v) => {
+                  const value = r[v.key] ?? null
+                  return (
+                    <td key={v.key} data-var={v.key} className={value === null ? 'missing' : ''}>
+                      {value === null ? '—' : formatNumber(value)}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
           </tbody>

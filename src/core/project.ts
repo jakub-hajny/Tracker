@@ -1,4 +1,6 @@
 /** Point in image pixel coordinates (origin top-left, y down). */
+import type { DataFunction } from './functions'
+
 export interface Vec2 {
   x: number
   y: number
@@ -49,6 +51,8 @@ export interface Project {
   tracks: Track[]
   /** Gravitational acceleration in m/s² for potential energy; standard gravity when absent. */
   gravity?: number
+  /** User-defined data columns, computed for every track. */
+  functions?: DataFunction[]
 }
 
 export const PROJECT_VERSION = 1

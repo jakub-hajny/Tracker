@@ -1,9 +1,9 @@
 import { Copy, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { fit, FIT_MODELS, type FitModel, type FitResult } from '../core/fit'
-import { formatNumber, VARIABLES, type Variable } from '../core/kinematics'
+import { formatNumber, type Variable } from '../core/kinematics'
 import { useStore } from '../state/store'
-import type { TrackData } from './useKinematics'
+import { useVariables, type TrackData } from './useKinematics'
 
 const HEIGHT = 170
 const PAD = { l: 44, r: 10, t: 8, b: 22 }
@@ -60,8 +60,12 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
   const frame = useStore((s) => s.frame)
   const units = useStore((s) => s.project.calibration.units)
   const activeTrackId = useStore((s) => s.activeTrackId)
-  const [xVar, setXVar] = useState<Variable>('t')
-  const [yVar, setYVar] = useState<Variable>(initialY)
+  const variables = useVariables()
+  const [xChoice, setXVar] = useState<Variable>('t')
+  const [yChoice, setYVar] = useState<Variable>(initialY)
+  // A deleted or renamed data function falls back to the defaults.
+  const xVar = variables.some((v) => v.key === xChoice) ? xChoice : 't'
+  const yVar = variables.some((v) => v.key === yChoice) ? yChoice : initialY
   const [model, setModel] = useState<FitModel | null>(null)
   /** Fit only points with x in this range (plot x units). */
   const [range, setRange] = useState<[number, number] | null>(null)
@@ -79,7 +83,7 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
 
   const series = data.map(({ track, rows }) => ({
     track,
-    pts: rows.map((r) => ({ frame: r.frame, x: r[xVar], y: r[yVar] })),
+    pts: rows.map((r) => ({ frame: r.frame, x: r[xVar] ?? null, y: r[yVar] ?? null })),
   }))
   const valid = series.flatMap((s) => s.pts.filter((p) => p.x !== null && p.y !== null)) as {
     frame: number
@@ -96,8 +100,8 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
   const yTicks = niceTicks(y0, y1)
   const xTicks = niceTicks(x0, x1, Math.max(2, Math.floor(iw / 60)))
   const fromSx = (px: number) => x0 + ((px - PAD.l) / iw) * (x1 - x0)
-  const unitOf = (v: Variable) => VARIABLES.find((x) => x.key === v)!.unit(units)
-  const labelOf = (v: Variable) => VARIABLES.find((x) => x.key === v)!.label
+  const unitOf = (v: Variable) => variables.find((x) => x.key === v)?.unit(units) ?? ''
+  const labelOf = (v: Variable) => variables.find((x) => x.key === v)?.label ?? v
 
   // Fit the active track (or the only one) over the selected range.
   const target = series.find((s) => s.track.id === activeTrackId) ?? (series.length === 1 ? series[0] : null)
@@ -194,7 +198,7 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
     ]
     void navigator.clipboard?.writeText(lines.join('\n'))
   }
-  const options = VARIABLES.map((v) => (
+  const options = variables.map((v) => (
     <option key={v.key} value={v.key}>
       {v.label}
     </option>
@@ -206,11 +210,11 @@ export function Plot({ data, initialY }: { data: TrackData[]; initialY: Variable
         <select className="field" aria-label="Y variable" value={yVar} onChange={(e) => setY(e.target.value as Variable)}>
           {options}
         </select>
-        <span className="muted">({unitOf(yVar)}) vs</span>
+        <span className="muted">{unitOf(yVar) && `(${unitOf(yVar)})`} vs</span>
         <select className="field" aria-label="X variable" value={xVar} onChange={(e) => setX(e.target.value as Variable)}>
           {options}
         </select>
-        <span className="muted">({unitOf(xVar)})</span>
+        {unitOf(xVar) && <span className="muted">({unitOf(xVar)})</span>}
         <span className="spacer" />
         <select
           className="field"

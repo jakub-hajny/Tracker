@@ -1,5 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { BUILTIN_NAMES, type DataFunction } from '../core/functions'
+import { useCompiledFunctions } from './useKinematics'
 import { defaultTemplateRadius } from '../core/autotrack'
 import { pixelsPerUnit } from '../core/coords'
 import { formatNumber, gravityIn, STANDARD_GRAVITY } from '../core/kinematics'
@@ -171,6 +173,8 @@ function Setup() {
         </p>
       </div>
 
+      <Functions />
+
       <Vectors />
 
       <div className="section">
@@ -274,6 +278,110 @@ function Vectors() {
         Arrows start at each tracked point. Velocity is solid, acceleration dashed. Lengths are scaled so a typical
         vector is easy to see; double-click the slider to reset it.
       </p>
+    </div>
+  )
+}
+
+const NO_FUNCTIONS: DataFunction[] = []
+
+function Functions() {
+  // A shared empty array: a fresh [] each render would look like a change and loop forever.
+  const functions = useStore((s) => s.project.functions ?? NO_FUNCTIONS)
+  const { errors } = useCompiledFunctions()
+  const { edit } = useStore.getState()
+  const [focusId, setFocusId] = useState<string | null>(null)
+
+  const update = (id: string, patch: Partial<DataFunction>) =>
+    edit((p) => ({ ...p, functions: (p.functions ?? []).map((f) => (f.id === id ? { ...f, ...patch } : f)) }))
+
+  function add() {
+    const names = new Set(functions.map((f) => f.name))
+    let n = 1
+    while (names.has(`f${n}`)) n++
+    const fn: DataFunction = { id: crypto.randomUUID(), name: `f${n}`, expression: '', unit: '' }
+    edit((p) => ({ ...p, functions: [...(p.functions ?? []), fn] }))
+    setFocusId(fn.id)
+  }
+
+  const commitOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') e.currentTarget.blur()
+    e.stopPropagation()
+  }
+
+  return (
+    <div className="section">
+      <h3>
+        Data functions <span className="spacer" />
+        <button className="btn" onClick={add}>
+          <Plus size={14} /> Add
+        </button>
+      </h3>
+      {!functions.length && (
+        <p className="muted">
+          Add your own columns, like <code>F = m*a</code> or <code>θ = atan2(vy, vx)</code>. They appear in the plots,
+          the table and CSV export, for every track.
+        </p>
+      )}
+      {functions.map((f) => {
+        const error = errors.get(f.id)
+        return (
+          <div key={f.id} className="fn-row">
+            <div className="fn-inputs">
+              <input
+                className="field fn-name"
+                aria-label="Function name"
+                defaultValue={f.name}
+                key={`n${f.name}`}
+                spellCheck={false}
+                onBlur={(e) => e.target.value.trim() !== f.name && update(f.id, { name: e.target.value.trim() })}
+                onKeyDown={commitOnEnter}
+              />
+              <span className="muted">=</span>
+              <input
+                className={`field fn-expr ${error ? 'invalid' : ''}`}
+                aria-label={`Expression for ${f.name}`}
+                aria-invalid={!!error}
+                defaultValue={f.expression}
+                key={`e${f.expression}`}
+                placeholder="e.g. m*a"
+                spellCheck={false}
+                autoFocus={focusId === f.id}
+                onBlur={(e) => e.target.value !== f.expression && update(f.id, { expression: e.target.value })}
+                onKeyDown={commitOnEnter}
+              />
+              <input
+                className="field fn-unit"
+                aria-label={`Unit of ${f.name}`}
+                defaultValue={f.unit}
+                key={`u${f.unit}`}
+                placeholder="unit"
+                spellCheck={false}
+                onBlur={(e) => e.target.value.trim() !== f.unit && update(f.id, { unit: e.target.value.trim() })}
+                onKeyDown={commitOnEnter}
+              />
+              <button
+                className="btn danger"
+                title="Delete function"
+                aria-label={`Delete ${f.name}`}
+                onClick={() => edit((p) => ({ ...p, functions: (p.functions ?? []).filter((x) => x.id !== f.id) }))}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+            {error && (
+              <div className="fn-error" role="alert">
+                {error}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {!!functions.length && (
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Use {BUILTIN_NAMES.join(', ')}, other functions, numbers, + − * / ^, pi, and sin, cos, tan, atan2, sqrt,
+          abs, exp, ln, log10, min, max, hypot. A blank in any input leaves the result blank.
+        </p>
+      )}
     </div>
   )
 }
