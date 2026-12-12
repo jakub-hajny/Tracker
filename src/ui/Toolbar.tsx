@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  ChevronsLeft,
   Crosshair,
   Download,
   Eye,
@@ -241,16 +242,27 @@ export function Toolbar(actions: FileActions) {
           <span className="label">Stop</span>
         </button>
       ) : (
-        <button
-          className="btn"
-          title="Autotrack from this frame (A): follows the marked point to the end of the clip"
-          aria-label="Autotrack"
-          disabled={!hasVideo || !activeTrackId}
-          onClick={() => void startAutotrack()}
-        >
-          <Wand2 size={15} />
-          <span className="label">Autotrack</span>
-        </button>
+        <div className="segmented" role="group" aria-label="Autotrack">
+          <button
+            className="btn"
+            title="Autotrack backward from this frame (⇧A): follows the marked point back to the start of the clip"
+            aria-label="Autotrack backward"
+            disabled={!hasVideo || !activeTrackId}
+            onClick={() => void startAutotrack(-1)}
+          >
+            <ChevronsLeft size={15} />
+          </button>
+          <button
+            className="btn"
+            title="Autotrack from this frame (A): follows the marked point to the end of the clip"
+            aria-label="Autotrack"
+            disabled={!hasVideo || !activeTrackId}
+            onClick={() => void startAutotrack(1)}
+          >
+            <Wand2 size={15} />
+            <span className="label">Autotrack</span>
+          </button>
+        </div>
       )}
 
       <div className="spacer" />

@@ -12,11 +12,12 @@ export function stopAutotrack() {
 }
 
 /**
- * Follows the active track's point from the current frame to the end of the clip,
- * matching a template of the marked object in each step. Stops where the match gets
- * weak, so the user can re-mark there and continue. The whole run is one undo step.
+ * Follows the active track's point from the current frame to the end of the clip
+ * (or, with direction −1, back to its start), matching a template of the marked object
+ * in each step. Stops where the match gets weak, so the user can re-mark there and
+ * continue. The whole run is one undo step.
  */
-export async function startAutotrack() {
+export async function startAutotrack(direction: 1 | -1 = 1) {
   const store = useStore.getState()
   const { video, activeTrackId, project, autotrack } = store
   if (!video || autotrack.running) return
@@ -27,9 +28,15 @@ export async function startAutotrack() {
     store.notify('Mark the object in this frame first, then autotrack from here.')
     return
   }
-  const { stepSize, endFrame } = project.clip
-  if (startFrame + stepSize > endFrame) {
-    store.notify('This is the last frame of the clip; there is nothing ahead to track.')
+  const { stepSize, startFrame: clipStart, endFrame } = project.clip
+  const step = stepSize * direction
+  const inClip = (f: number) => f >= clipStart && f <= endFrame
+  if (!inClip(startFrame + step)) {
+    store.notify(
+      direction > 0
+        ? 'This is the last frame of the clip; there is nothing ahead to track.'
+        : 'This is the first frame of the clip; there is nothing before it to track.',
+    )
     return
   }
 
@@ -67,7 +74,7 @@ export async function startAutotrack() {
     const offset = { x: key.x - cx, y: key.y - cy }
 
     const path: Vec2[] = [{ x: cx, y: cy }]
-    for (let f = startFrame + stepSize; f <= endFrame; f += stepSize) {
+    for (let f = startFrame + step; inClip(f); f += step) {
       if (stopRequested) break
       const last = path[path.length - 1]
       const prev = path[path.length - 2]
@@ -95,7 +102,7 @@ export async function startAutotrack() {
       }
 
       const s = useStore.getState()
-      if (s.frame !== f - stepSize) break // the user navigated away: stop quietly
+      if (s.frame !== f - step) break // the user navigated away: stop quietly
       if (tracked === 0) s.beginGesture()
       s.setPoint(track.id, f, { x: best.x + offset.x, y: best.y + offset.y }, { record: false })
       s.setFrame(f)
@@ -122,6 +129,9 @@ export async function startAutotrack() {
     s.setFrame(lostAt)
     s.notify(`Lost “${track.name}” at frame ${lostAt}. Mark it there and autotrack again to continue.`)
   } else if (tracked && !stopRequested) {
-    s.notify(`Tracked “${track.name}” through ${tracked} frames. Check the trail and drag any points that slipped.`)
+    s.notify(
+      `Tracked “${track.name}” ${direction > 0 ? '' : 'backward '}through ${tracked} frames. ` +
+        'Check the trail and drag any points that slipped.',
+    )
   }
 }

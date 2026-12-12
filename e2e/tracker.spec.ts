@@ -181,7 +181,7 @@ test('autotracks the projectile from a single mark', async ({ page }) => {
   const p0 = await toScreen(page, truth.balls[0])
   await page.mouse.click(p0.x, p0.y)
   await page.keyboard.press('Home')
-  await page.getByRole('button', { name: 'Autotrack' }).click()
+  await page.getByRole('button', { name: 'Autotrack', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('through 42 frames')
   await expect(page.getByTestId('frame-readout')).toContainText('frame 42 ')
 
@@ -238,7 +238,7 @@ test('fits a parabola to the projectile and recovers g', async ({ page }) => {
   const p0 = await toScreen(page, truth.balls[0])
   await page.mouse.click(p0.x, p0.y)
   await page.keyboard.press('Home')
-  await page.getByRole('button', { name: 'Autotrack' }).click()
+  await page.getByRole('button', { name: 'Autotrack', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('through 42 frames')
 
   // The second plot shows y against t.
@@ -285,7 +285,7 @@ test('draws velocity and acceleration vectors on the video', async ({ page }) =>
   const p0 = await toScreen(page, truth.balls[0])
   await page.mouse.click(p0.x, p0.y)
   await page.keyboard.press('Home')
-  await page.getByRole('button', { name: 'Autotrack' }).click()
+  await page.getByRole('button', { name: 'Autotrack', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('through 42 frames')
   await page.keyboard.press('Escape')
   await goToFrame(page, 10)
@@ -373,4 +373,47 @@ test('computes momentum and energy from the track mass and g', async ({ page }) 
   await mass.press('Enter')
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await expect.poll(async () => inner(await column('K'))[9] / k10).toBeCloseTo(2, 2)
+})
+
+test('autotracks backward from a mark on the last frame', async ({ page }) => {
+  await page.goto('/')
+  await openVideo(page, MP4)
+  await drag(page, { x: truth.width / 3, y: truth.height * 0.85 }, truth.bar.a)
+  await drag(page, { x: (truth.width * 2) / 3, y: truth.height * 0.85 }, truth.bar.b)
+
+  // Mark only the last frame, then track back to the start.
+  await page.keyboard.press('End')
+  await expect(page.getByTestId('frame-readout')).toContainText('frame 42 ')
+  await page.getByRole('button', { name: 'Mark', exact: true }).click()
+  const last = await toScreen(page, truth.balls[42])
+  await page.mouse.click(last.x, last.y)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Autotrack backward' }).click()
+  await expect(page.getByRole('status')).toContainText('backward through 42 frames')
+  await expect(page.getByTestId('frame-readout')).toContainText('frame 0 ')
+
+  const rows = await page.getByTestId('data-table').locator('tbody tr').evaluateAll((trs) =>
+    trs.map((r) => ({
+      t: Number(r.querySelector('[data-var="t"]')!.textContent),
+      y: r.querySelector('[data-var="y"]')!.textContent!,
+    })),
+  )
+  expect(rows.every((r) => r.y !== '—')).toBe(true)
+  const [, vy0, halfA] = quadraticFit(
+    rows.map((r) => r.t),
+    rows.map((r) => Number(r.y.replace('−', '-'))),
+  )
+  expect(2 * halfA).toBeCloseTo(-truth.g, 1)
+  expect(vy0).toBeCloseTo(7, 1)
+
+  // One undo step removes the whole run; ⇧A runs it again.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.getByTestId('data-table').locator('[data-var="x"]:not(.missing)')).toHaveCount(1)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+A')
+  await expect(page.getByRole('status')).toContainText('backward through 42 frames')
+
+  // Nothing lies before the first frame.
+  await page.keyboard.press('Shift+A')
+  await expect(page.getByRole('status')).toContainText('first frame of the clip')
 })

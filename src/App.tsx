@@ -138,7 +138,7 @@ export default function App() {
       else if (e.key === 'Escape') {
         if (s.autotrack.running) stopAutotrack()
         else s.setTool('select')
-      } else if (key === 'a' && s.video) void startAutotrack()
+      } else if (key === 'a' && s.video) void startAutotrack(e.shiftKey ? -1 : 1)
       else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selection) {
         s.setPoint(s.selection.trackId, s.selection.frame, null)
         s.select(null)

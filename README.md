@@ -9,7 +9,7 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 - **Frame-accurate video**: MP4/MOV are decoded with WebCodecs (H.264, HEVC, VP9 and AV1 where the browser supports them). B-frames, variable frame rate and phone rotation metadata are handled. Other formats such as WebM fall back to the `<video>` element.
 - **Calibration**: a draggable calibration stick with an editable real-world length, plus a coordinate system you can move and rotate.
 - **Point-mass tracking**: multiple tracks. In Mark mode each click places a point and advances by the clip's step size. Points can be dragged, selected and deleted.
-- **Autotracking**: mark an object once and press Autotrack (A). Template matching with motion prediction follows it to the end of the clip at sub-pixel precision, stops where the match gets weak so you can re-mark and continue, and the whole run is a single undo step.
+- **Autotracking**: mark an object once and press Autotrack (A). Template matching with motion prediction follows it to the end of the clip at sub-pixel precision (⇧A or the « button tracks backward to the start instead), stops where the match gets weak so you can re-mark and continue, and the whole run is a single undo step.
 - **Kinematics**: x, y, vₓ, vᵧ, |v|, aₓ, aᵧ, |a|, from central differences that stay exact with non-uniform timestamps.
 - **Momentum and energy**: pₓ, pᵧ, |p|, kinetic energy K, potential energy U = m·g·y and total energy E, from each track's mass and an adjustable g (converted for cm, mm, ft and other common units).
 - **Analysis**: two plots with any variable against any other (click a point to jump to its frame), a data table and CSV export.
@@ -27,7 +27,7 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 | Space | Play / pause |
 | Home / End | Clip start / end |
 | V / M / Esc | Select tool / Mark tool / back to Select (or stop autotracking) |
-| A | Autotrack from the current frame |
+| A / ⇧A | Autotrack forward / backward from the current frame |
 | Delete | Delete the selected point |
 | ⌘Z / ⇧⌘Z | Undo / redo |
 | ⌘O / ⇧⌘O | Open video / projects |
@@ -62,7 +62,7 @@ It's a static site. On Vercel, import the repository (the build is detected auto
 
 ## Roadmap
 
-ML point tracking in the browser (e.g. CoTracker via WebGPU), backwards autotracking, saving fits with the project, dynamic and analytic models, import of Tracker `.trk` files, vectors and center of mass, line profiles.
+ML point tracking in the browser (e.g. CoTracker via WebGPU), saving fits with the project, dynamic and analytic models, import of Tracker `.trk` files, vectors and center of mass, line profiles.
 
 ## License
 
