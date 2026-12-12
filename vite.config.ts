@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Tracker packages (zip) used as test fixtures.
+  assetsInclude: ['**/*.trz'],
   plugins: [
     react(),
     VitePWA({

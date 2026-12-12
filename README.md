@@ -14,9 +14,11 @@ It is a clean-room rewrite (no Tracker code) that runs entirely in the browser. 
 - **Momentum and energy**: pₓ, pᵧ, |p|, kinetic energy K, potential energy U = m·g·y and total energy E, from each track's mass and an adjustable g (converted for cm, mm, ft and other common units).
 - **Analysis**: two plots with any variable against any other (click a point to jump to its frame), a data table and CSV export.
 - **Vectors**: velocity and acceleration arrows drawn on the video at the current frame, or at every marked frame as a motion diagram. Lengths scale automatically and can be adjusted.
+- **Data functions**: define your own columns, like `F = m*ay` or `θ = atan2(vy, vx)`, from any variable, mass, g and other functions. They appear in plots, the table, fits and CSV export, and errors are shown as you type.
 - **Curve fitting**: linear, quadratic, cubic, exponential and sinusoid fits on any plot, with each parameter's value and unit, R² and the number of points. Drag across a plot to fit part of the data.
 - **Clip settings**: start and end frame, step size, and a frame-rate override for slow-motion footage.
 - **Projects**: a library of projects kept in the browser, each autosaved with its video (up to 1 GB) and a thumbnail. Create, open, rename, duplicate, search and delete them from the File menu or the Projects dialog, and recent projects appear on the start screen. Opening a different video starts a new project without losing the old one. Projects import and export as `.tracker.json` files, with undo/redo.
+- **Tracker import**: open OSP Tracker `.trk` projects and `.trz` packages. Point-mass tracks, the calibration, the coordinate system and the clip come across, and a `.trz` brings its video along.
 - Light and dark themes and a responsive layout down to phone width.
 
 ### Keyboard
@@ -62,7 +64,7 @@ It's a static site. On Vercel, import the repository (the build is detected auto
 
 ## Roadmap
 
-ML point tracking in the browser (e.g. CoTracker via WebGPU), saving fits with the project, dynamic and analytic models, import of Tracker `.trk` files, vectors and center of mass, line profiles.
+ML point tracking in the browser (e.g. CoTracker via WebGPU), saving fits with the project, image-sequence videos, importing Tracker's models and other track types, dynamic and analytic models, vectors and center of mass, line profiles.
 
 ## License
 

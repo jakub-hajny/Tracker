@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { startAutotrack, stopAutotrack } from './state/autotrack'
 import {
+  loadTrackerFile,
   loadProjectFile,
   loadVideoFile,
   newProject,
@@ -53,10 +54,18 @@ export default function App() {
 
   async function openProject(file: File) {
     try {
+      if (/\.(trk|trz)$/i.test(file.name)) {
+        const { needsVideo, notes } = await loadTrackerFile(file)
+        setProjectsOpen(false)
+        const lead = needsVideo ? `Tracker project imported. Now open its video, “${needsVideo}”.` : 'Tracker project imported.'
+        notify([lead, ...notes].join(' '))
+        return
+      }
       const { needsVideo } = await loadProjectFile(file)
       setProjectsOpen(false)
       if (needsVideo) notify(`Project imported. Now open its video, “${needsVideo}”.`)
     } catch (e) {
+      console.error(e)
       notify(e instanceof Error ? e.message : 'Could not open project.')
     }
   }
@@ -101,7 +110,7 @@ export default function App() {
   function onFiles(files: FileList | null) {
     const file = files?.[0]
     if (!file) return
-    if (file.name.endsWith('.json')) void openProject(file)
+    if (/\.(json|trk|trz)$/i.test(file.name)) void openProject(file)
     else void openVideo(file)
   }
 
@@ -202,8 +211,9 @@ export default function App() {
       <input
         ref={projectInput}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.trk,.trz,application/json"
         hidden
+        data-testid="project-input"
         onChange={(e) => {
           onFiles(e.target.files)
           e.target.value = ''

@@ -7,6 +7,8 @@ import {
   type Project,
   type VideoMeta,
 } from '../core/project'
+import { importTrk, TrkError } from '../core/trk'
+import { readZip } from '../core/zip'
 import { openVideo } from '../video/open'
 import type { VideoSource } from '../video/types'
 import { stopAutotrack } from './autotrack'
@@ -98,8 +100,17 @@ export function videoMeta(src: VideoSource): VideoMeta {
   return { name, size, width, height, frameCount, fps }
 }
 
+/** Size 0 means unknown (a project imported from Tracker), so only the name has to match. */
 function sameVideo(a: VideoMeta | null, b: VideoMeta): boolean {
-  return !!a && a.name === b.name && a.size === b.size
+  return !!a && a.name === b.name && (a.size === b.size || a.size === 0)
+}
+
+/** Attaches a video's real details, keeping the clip inside its frames. */
+function withVideo(project: Project, meta: VideoMeta): Project {
+  const last = meta.frameCount - 1
+  const startFrame = Math.min(project.clip.startFrame, last)
+  const endFrame = Math.max(startFrame, Math.min(project.clip.endFrame, last))
+  return { ...project, video: meta, clip: { ...project.clip, startFrame, endFrame } }
 }
 
 const isBlank = (p: Project) => !p.video && !p.tracks.length && p.name === emptyProject().name
@@ -336,7 +347,7 @@ export async function loadVideoFile(file: File) {
   const { project, projectId } = useStore.getState()
   void storeVideo(file)
   if (sameVideo(project.video, meta)) {
-    await show({ ...project, video: meta }, src, projectId)
+    await show(withVideo(project, meta), src, projectId)
   } else {
     const keepId = pointCount(project) === 0 ? projectId : null
     await show(projectForVideo(meta), src, keepId)
@@ -363,6 +374,85 @@ export async function loadProjectFile(file: File): Promise<{ needsVideo: string 
   await show(project, src, crypto.randomUUID())
   // Without a video the project waits; loadVideoFile picks it up by name and size.
   return { needsVideo: !src && project.video ? project.video.name : null }
+}
+
+export interface TrackerImportResult {
+  needsVideo: string | null
+  /** Things the user should know, e.g. tracks that weren't brought over. */
+  notes: string[]
+}
+
+const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|mkv|avi)$/i
+
+/**
+ * Imports an OSP Tracker project: a .trk, or a .trz package with its video. The project is
+ * added to the library; a .trk's video is attached when the user opens a file with its name.
+ */
+export async function loadTrackerFile(file: File): Promise<TrackerImportResult> {
+  const gen = ++generation
+  let xml: string
+  let trkName = file.name
+  let videoFile: File | null = null
+  const notes: string[] = []
+
+  if (/\.trz$/i.test(file.name)) {
+    const entries = readZip(await file.arrayBuffer())
+    const trks = entries.filter((e) => /\.trk$/i.test(e.name)).sort((a, b) => a.name.length - b.name.length)
+    if (!trks.length) throw new TrkError('This .trz package has no Tracker project (.trk) in it.')
+    if (trks.length > 1) notes.push(`The package has ${trks.length} projects; opened “${baseName(trks[0].name)}”.`)
+    trkName = baseName(trks[0].name)
+    xml = new TextDecoder().decode(await trks[0].read())
+    const imported = importTrk(xml, trkName)
+    if (imported.videoPath && !imported.imageSequence) {
+      const dir = trks[0].name.slice(0, trks[0].name.lastIndexOf('/') + 1)
+      const wanted = normalizePath(dir + imported.videoPath)
+      const entry =
+        entries.find((e) => normalizePath(e.name) === wanted) ??
+        entries.find((e) => baseName(e.name) === baseName(imported.videoPath!) && VIDEO_EXT.test(e.name))
+      if (entry) videoFile = new File([(await entry.read()) as BlobPart], baseName(entry.name), { type: mimeOf(entry.name) })
+    }
+  } else {
+    xml = await file.text()
+  }
+
+  const imported = importTrk(xml, trkName)
+  const { project } = imported
+  if (imported.skipped.length) notes.push(`Not brought over: ${imported.skipped.join(', ')}.`)
+  if (imported.imageSequence) notes.push('Its video is an image sequence, which this app can’t open yet.')
+
+  let src: VideoSource | null = null
+  if (videoFile) {
+    try {
+      src = await openVideo(videoFile)
+      project.video = { ...videoMeta(src), name: videoFile.name }
+      Object.assign(project, withVideo(project, project.video))
+      void storeVideo(videoFile)
+    } catch (e) {
+      console.warn('Could not open the packaged video', e)
+      notes.push(`Its video “${videoFile.name}” couldn’t be opened in this browser.`)
+    }
+  }
+  if (gen !== generation) {
+    src?.close()
+    return { needsVideo: null, notes: [] }
+  }
+  await flush()
+  await show(project, src, crypto.randomUUID())
+  return { needsVideo: !src && project.video && !imported.imageSequence ? project.video.name : null, notes }
+}
+
+const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+function normalizePath(path: string): string {
+  const out: string[] = []
+  for (const part of path.replace(/\\/g, '/').split('/')) {
+    if (part === '..') out.pop()
+    else if (part && part !== '.') out.push(part)
+  }
+  return out.join('/')
+}
+function mimeOf(name: string): string {
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  return { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg' }[ext] ?? ''
 }
 
 export function downloadText(name: string, text: string, type = 'application/json') {

@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<object class="org.opensourcephysics.cabrillo.tracker.TrackerPanel">
+<property name="semantic_version" type="string">6.1.3</property>
+<property name="width" type="double">640.0</property>
+<property name="height" type="double">480.0</property>
+<property name="description" type="string"><![CDATA[A ball thrown at (3, 7) m/s & falling with g = 9.8 m/s². <Synthetic.>]]></property>
+<property name="videoclip" type="object">
+<object class="org.opensourcephysics.media.core.VideoClip">
+<property name="video" type="object">
+<object class="org.opensourcephysics.media.ffmpeg.FFMPegVideo">
+<property name="path" type="string">videos/projectile.mp4</property>
+</object>
+</property>
+<property name="video_framecount" type="int">43</property>
+<property name="startframe" type="int">0</property>
+<property name="stepsize" type="int">2</property>
+<property name="stepcount" type="int">22</property>
+<property name="starttime" type="double">0.0</property>
+</object>
+</property>
+<property name="clipcontrol" type="object">
+<object class="org.opensourcephysics.media.core.ClipControl">
+<property name="rate" type="double">1.0</property>
+<property name="delta_t" type="double">33.333333333333336</property>
+<property name="frame" type="int">0</property>
+</object>
+</property>
+<property name="coords" type="object">
+<object class="org.opensourcephysics.media.core.ImageCoordSystem">
+<property name="fixedorigin" type="boolean">true</property>
+<property name="fixedangle" type="boolean">true</property>
+<property name="fixedscale" type="boolean">true</property>
+<property name="locked" type="boolean">false</property>
+<property name="framedata" type="array" class="[Lorg.opensourcephysics.media.core.ImageCoordSystem$FrameData;">
+<property name="[0]" type="object">
+<object class="org.opensourcephysics.media.core.ImageCoordSystem$FrameData">
+<property name="xorigin" type="double">80</property>
+<property name="yorigin" type="double">400</property>
+<property name="angle" type="double">0.0</property>
+<property name="xscale" type="double">100.0</property>
+<property name="yscale" type="double">100.0</property>
+</object>
+</property>
+</property>
+</object>
+</property>
+<property name="length_unit" type="string">m</property>
+<property name="mass_unit" type="string">kg</property>
+<property name="tracks" type="collection" class="java.util.ArrayList">
+<property name="item" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.CoordAxes">
+<property name="name" type="string">axes</property>
+</object>
+</property>
+<property name="item" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.TapeMeasure">
+<property name="name" type="string">calibration stick</property>
+<property name="color" type="object">
+<object class="java.awt.Color">
+<property name="red" type="int">0</property>
+<property name="green" type="int">200</property>
+<property name="blue" type="int">120</property>
+<property name="alpha" type="int">255</property>
+</object>
+</property>
+<property name="readonly" type="boolean">false</property>
+<property name="stickmode" type="boolean">true</property>
+<property name="framedata" type="array" class="[Lorg.opensourcephysics.cabrillo.tracker.TapeMeasure$FrameData;">
+<property name="[0]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.TapeMeasure$FrameData">
+<property name="x1" type="double">60</property>
+<property name="y1" type="double">450</property>
+<property name="x2" type="double">160</property>
+<property name="y2" type="double">450</property>
+</object>
+</property>
+</property>
+<property name="worldlengths" type="array" class="[Ljava.lang.Double;">
+<property name="[0]" type="double">1.0</property>
+</property>
+</object>
+</property>
+<property name="item" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass">
+<property name="mass" type="double">0.2</property>
+<property name="name" type="string">ball &amp; spin</property>
+<property name="color" type="object">
+<object class="java.awt.Color">
+<property name="red" type="int">51</property>
+<property name="green" type="int">255</property>
+<property name="blue" type="int">0</property>
+<property name="alpha" type="int">255</property>
+</object>
+</property>
+<property name="framedata" type="array" class="[Lorg.opensourcephysics.cabrillo.tracker.PointMass$FrameData;">
+<property name="[0]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">80</property>
+<property name="y" type="double">400</property>
+</object>
+</property>
+<property name="[2]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">100</property>
+<property name="y" type="double">355.5111111111111</property>
+</object>
+</property>
+<property name="[4]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">120</property>
+<property name="y" type="double">315.3777777777778</property>
+</object>
+</property>
+<property name="[6]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">140</property>
+<property name="y" type="double">279.59999999999997</property>
+</object>
+</property>
+<property name="[8]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">160</property>
+<property name="y" type="double">248.17777777777778</property>
+</object>
+</property>
+<property name="[10]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">180</property>
+<property name="y" type="double">221.11111111111111</property>
+</object>
+</property>
+<property name="[12]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">200</property>
+<property name="y" type="double">198.4</property>
+</object>
+</property>
+<property name="[14]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">220</property>
+<property name="y" type="double">180.04444444444445</property>
+</object>
+</property>
+<property name="[16]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">240</property>
+<property name="y" type="double">166.04444444444445</property>
+</object>
+</property>
+<property name="[18]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">260</property>
+<property name="y" type="double">156.4</property>
+</object>
+</property>
+<property name="[20]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">280</property>
+<property name="y" type="double">151.11111111111114</property>
+</object>
+</property>
+<property name="[22]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">300</property>
+<property name="y" type="double">150.17777777777778</property>
+</object>
+</property>
+<property name="[24]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">320</property>
+<property name="y" type="double">153.6</property>
+</object>
+</property>
+<property name="[26]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">340</property>
+<property name="y" type="double">161.37777777777785</property>
+</object>
+</property>
+<property name="[28]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">360</property>
+<property name="y" type="double">173.5111111111112</property>
+</object>
+</property>
+<property name="[30]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">380</property>
+<property name="y" type="double">190.00000000000003</property>
+</object>
+</property>
+<property name="[32]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">400</property>
+<property name="y" type="double">210.84444444444443</property>
+</object>
+</property>
+<property name="[34]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">420</property>
+<property name="y" type="double">236.04444444444442</property>
+</object>
+</property>
+<property name="[36]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">440</property>
+<property name="y" type="double">265.59999999999997</property>
+</object>
+</property>
+<property name="[38]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">460</property>
+<property name="y" type="double">299.5111111111111</property>
+</object>
+</property>
+<property name="[40]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">480</property>
+<property name="y" type="double">337.7777777777778</property>
+</object>
+</property>
+<property name="[42]" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.PointMass$FrameData">
+<property name="x" type="double">500</property>
+<property name="y" type="double">380.40000000000003</property>
+</object>
+</property>
+</property>
+<property name="keyFrames" type="array" class="[I">
+<property name="array" type="string">{0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42}</property>
+</property>
+</object>
+</property>
+<property name="item" type="object">
+<object class="org.opensourcephysics.cabrillo.tracker.Protractor">
+<property name="name" type="string">protractor</property>
+</object>
+</property>
+</property>
+</object>

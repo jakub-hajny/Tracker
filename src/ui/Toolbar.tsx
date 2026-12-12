@@ -113,7 +113,7 @@ function FileMenu({ onNew, onProjects, onOpenVideo, onImport }: FileActions) {
           <MenuItem icon={<LayoutGrid size={15} />} label="Projects…" shortcut="⇧⌘O" onClick={run(onProjects)} />
           <div className="menu-sep" />
           <MenuItem icon={<FolderOpen size={15} />} label="Open video…" shortcut="⌘O" onClick={run(onOpenVideo)} />
-          <MenuItem icon={<FileUp size={15} />} label="Import project file…" onClick={run(onImport)} />
+          <MenuItem icon={<FileUp size={15} />} label="Import project file… (.json, .trk, .trz)" onClick={run(onImport)} />
           <MenuItem
             icon={<Download size={15} />}
             label="Export project file"

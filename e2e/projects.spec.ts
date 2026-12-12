@@ -132,3 +132,46 @@ test('a new project wins over a video that is still opening', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Analyze motion in a video' })).toBeVisible()
   await expect(page.getByRole('banner').getByLabel('Project name')).toHaveValue('Untitled')
 })
+
+const TRZ = fileURLToPath(new URL('./fixtures/projectile.trz', import.meta.url))
+const TRK = fileURLToPath(new URL('./fixtures/projectile.trk', import.meta.url))
+
+test('imports a Tracker .trz package with its video, ready to analyse', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('project-input').setInputFiles(TRZ)
+  await expect(page.getByRole('status')).toContainText('Tracker project imported.')
+  await expect(page.getByRole('status')).toContainText('Not brought over: protractor (Protractor).')
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  await expect(page.getByRole('banner').getByLabel('Project name')).toHaveValue('projectile')
+
+  // Marks on every other frame, from the step size of 2.
+  await expect(markedPoints(page)).toHaveCount(22)
+  const plot = page.locator('.plot').nth(1)
+  await plot.getByLabel('Fit').selectOption('quadratic')
+  const a = await plot.getByTestId('fit-readout').locator('[data-param="A"]').innerText()
+  expect(2 * Number(a.replace('−', '-').match(/=\s*(-?[\d.]+)/)![1])).toBeCloseTo(-9.8, 1)
+
+  await page.getByRole('tab', { name: 'Setup' }).click()
+  await expect(page.getByLabel('Track name')).toHaveValue('ball & spin')
+  await expect(page.getByLabel('Mass of ball & spin')).toHaveValue('0.2')
+  await expect(page.getByText('100.00 px per m')).toBeVisible()
+
+  // The packaged video is stored, so the project reopens after a reload.
+  await page.waitForTimeout(800)
+  await page.reload()
+  await expect(page.getByTestId('frame-readout')).toContainText('/ 42')
+  await expect(markedPoints(page)).toHaveCount(22)
+})
+
+test('imports a .trk and attaches its video when opened', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('project-input').setInputFiles(TRK)
+  await expect(page.getByRole('status')).toContainText('Now open its video, “projectile.mp4”.')
+  await expect(page.getByRole('heading', { name: 'Open “projectile.mp4” to continue' })).toBeVisible()
+
+  await openVideo(page, MP4)
+  await expect(page.getByRole('banner').getByLabel('Project name')).toHaveValue('projectile')
+  await expect(markedPoints(page)).toHaveCount(22)
+  await page.keyboard.press('ControlOrMeta+Shift+o')
+  await expect(page.getByRole('dialog').getByTestId('project-card')).toHaveCount(1)
+})
